@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-4 mt-4">
+    <h2><i class="bi bi-activity"></i> 系統健康監控儀表板</h2>
+    <hr>
+    
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="card bg-light p-3">
+                <h4>DATA_DB (原始資料庫) 連線狀態</h4>
+                <p style="font-size: 1.5rem; color: {% if data_db_status == 'OK' %}green{% else %}red{% endif %}; font-weight: bold;">
+                    {{ data_db_status }}
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card bg-light p-3">
+                <h4>GLOBAL_SEARCH_INDEX 快取狀態</h4>
+                <p>目前索引筆數：<strong style="font-size: 1.5rem; color: #0284c7;">{{ idx_count }}</strong> 筆</p>
+                <p>最後同步時間：<strong>{{ last_sync }}</strong></p>
+            </div>
+        </div>
+    </div>
+    
+    <h4 class="mt-4">最近 10 筆搜尋記錄</h4>
+    <table class="table table-bordered bg-white mt-2">
+        <thead style="background: #f1f5f9;">
+            <tr>
+                <th>使用者 ID</th>
+                <th>搜尋關鍵字</th>
+                <th>搜尋時間</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in recent_searches %}
+            <tr>
+                <td>{{ r.USER_ID }}</td>
+                <td>{{ r.KEYWORD }}</td>
+                <td>{{ r.SEARCH_TIME }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted">暫無搜尋記錄</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

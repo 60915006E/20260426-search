@@ -1,0 +1,10 @@
+[
+  {"CONFIG_ID": "1", "DATA_TYPE": "技術報告", "FIELD_NAME": "SYS_NO", "FIELD_LABEL": "系統識別碼", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 1},
+  {"CONFIG_ID": "2", "DATA_TYPE": "技術報告", "FIELD_NAME": "TITLE", "FIELD_LABEL": "標題", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 2},
+  {"CONFIG_ID": "3", "DATA_TYPE": "技術報告", "FIELD_NAME": "AUTHOR", "FIELD_LABEL": "作者", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 3},
+  {"CONFIG_ID": "4", "DATA_TYPE": "技術報告", "FIELD_NAME": "PUBLISH_DATE", "FIELD_LABEL": "發布日期", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 4},
+  {"CONFIG_ID": "5", "DATA_TYPE": "史政", "FIELD_NAME": "SYS_NO", "FIELD_LABEL": "系統識別碼", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 1},
+  {"CONFIG_ID": "6", "DATA_TYPE": "史政", "FIELD_NAME": "TITLE", "FIELD_LABEL": "標題", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 2},
+  {"CONFIG_ID": "7", "DATA_TYPE": "史政照片", "FIELD_NAME": "SYS_NO", "FIELD_LABEL": "系統識別碼", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 1},
+  {"CONFIG_ID": "8", "DATA_TYPE": "逸光報", "FIELD_NAME": "SYS_NO", "FIELD_LABEL": "系統識別碼", "SHOW_IN_LIST": "Y", "SHOW_IN_DETAIL": "Y", "SORT_ORDER": 1}
+]

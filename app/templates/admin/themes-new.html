@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}主題館設定 (DB Version){% end block %}
+{% block content %}
+<h2>📁 新增 / 編輯 DB 快取主題館</h2>
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+
+<div class="card my-4 border-success">
+    <div class="card-header bg-success text-white">
+        使用資料庫管理主題館
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.theme_settings') }}">
+            <div class="mb-3">
+                <label for="theme_title" class="form-label">主題館名稱</label>
+                <input type="text" class="form-control" id="theme_title" name="theme_title" required placeholder="例如: 航空發展史 (完全體版)">
+            </div>
+            
+            <div class="mb-3">
+                <label for="theme_ids" class="form-label">系統號列表 (支援斷行或逗號分隔)</label>
+                <textarea class="form-control" id="theme_ids" name="theme_ids" rows="5" required placeholder="A001&#10;A002"></textarea>
+                <small class="text-muted">寫入後將直接建檔於 SYSTEM_DB 中。</small>
+            </div>
+            
+            <button type="submit" class="btn btn-success">寫入 SYSTEM_DB 主題館</button>
+        </form>
+    </div>
+</div>
+
+<h3>現有資料庫主題館清單</h3>
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
+        <tr>
+            <th>主題館 ID</th>
+            <th>主題館名稱</th>
+            <th width="150">操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for t in themes_data %}
+        <tr>
+            <td><code>{{ t.THEME_ID }}</code></td>
+            <td>{{ t.THEME_NAME }}</td>
+            <td>
+                <a href="{{ url_for('search.theme_view', theme_id=t.THEME_ID) }}" target="_blank" class="btn btn-sm btn-info">前台預覽</a>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="text-center">目前 DB 中尚無任何主題館設定</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% end block %}

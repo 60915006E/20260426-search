@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}系統首頁{% end block %}
+{% block content %}
+<div class="row text-center mt-5 mb-4">
+    <div class="col-12">
+        <h1 class="display-5 text-primary fw-bold" style="letter-spacing: 2px;">防護知識檢索庫 <small class="text-secondary">(完全體版)</small></h1>
+        <p class="lead text-muted mt-2">整合技術報告與史料庫的全域高速檢索平台</p>
+    </div>
+</div>
+
+<div class="row justify-content-center mb-5">
+    <div class="col-md-8">
+        <form action="{{ url_for('search.do_search') }}" method="GET">
+            <div class="input-group input-group-lg shadow-sm">
+                <input type="text" class="form-control" name="q" placeholder="請輸入標題、作者、關鍵字或系統編號..." aria-label="Search">
+                <button class="btn btn-primary px-4" type="submit"><i class="bi bi-search"></i> 高速搜尋</button>
+            </div>
+            <div class="mt-3 text-start">
+                <span class="me-2 text-muted small">資料類型:</span>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="data_types" id="type_tech" value="技術報告">
+                    <label class="form-check-label" for="type_tech">技術報告</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="data_types" id="type_history" value="史政">
+                    <label class="form-check-label" for="type_history">史政</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="data_types" id="type_photo" value="史政照片">
+                    <label class="form-check-label" for="type_photo">史政照片</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="data_types" id="type_news" value="逸光報">
+                    <label class="form-check-label" for="type_news">逸光報</label>
+                </div>
+            </div>
+            <div class="mt-2 text-end">
+                <a href="{{ url_for('search.advanced_search') }}" class="text-decoration-none small"><i class="bi bi-sliders"></i> 進階檢索</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <h4 class="mb-3 text-secondary border-bottom pb-2"><i class="bi bi-clock-history"></i> 最新收錄資訊</h4>
+        <div class="list-group shadow-sm">
+            {% for item in newest_items %}
+                <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge bg-info text-dark rounded-pill me-2">{{ item.DATA_TYPE }}</span>
+                        <strong>{{ item.TITLE }}</strong>
+                        <div class="small text-muted mt-1 text-truncate" style="max-width: 600px;">
+                            {{ item.SUMMARY if item.SUMMARY else '無提供摘要' }}
+                        </div>
+                    </div>
+                    <span class="badge {% if item.SECERT_LV_CDE == '一般' %}bg-success{% else %}bg-danger{% endif %} rounded-pill">
+                        {{ item.SECERT_LV_CDE }}
+                    </span>
+                </a>
+            {% else %}
+                <div class="list-group-item text-center text-muted py-4">
+                    目前快取資料庫 (SYSTEM_DB / GLOBAL_SEARCH_INDEX) 無最新資料，請管理員執行同步排程。
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% end block %}

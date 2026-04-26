@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}企業級聯合檢索系統{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="theme-{{ portal_config.system_theme or 'light' }}">
+    <header>
+        <a href="{{ url_for('search.index') }}" class="logo" style="display: flex; align-items: center; gap: 10px; text-decoration: none;">
+            <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo" style="height: 40px; width: auto;">
+            <span>機構典藏系統</span>
+        </a>
+        <div class="nav-links">
+            <a href="{{ url_for('search.index') }}">首頁</a>
+            <a href="{{ portal_config.add_book_url }}" target="_blank" style="color: #6366f1; font-weight: bold;"><i class="bi bi-journal-plus"></i> 新增書目</a>
+            <a href="{{ url_for('search.advanced_search') }}">進階查詢</a>
+            <a href="{{ url_for('search.browse') }}">分類瀏覽</a>
+            {% if (session.get('role') or '')|lower == 'admin' %}
+            <a href="{{ url_for('search_test.test_admin') }}" style="color: #ef4444; font-weight: bold;"><i class="bi bi-shield-lock"></i> 管理介面</a>
+            {% endif %}
+            {% if (session.get('role') or '')|lower in ['admin', 'topicadmin'] %}
+            <a href="{{ url_for('search.theme_admin') }}" style="color: #10b981; font-weight: bold;"><i class="bi bi-pencil-square"></i> 主題館修改</a>
+            {% endif %}
+            {% if session.get('user_id') %}
+            <span style="color: #94a3b8; font-size: 0.85rem; margin-left: 12px; margin-right: 2px;">目前使用者：</span><span style="color: #94a3b8; font-weight: bold; margin-right: 12px;"><i class="bi bi-person-circle"></i> {{ session.get('username', session.get('user_id')) }}</span>
+            <a href="{{ url_for('auth.logout') }}" style="color: #64748b;">登出</a>
+            {% endif %}
+        </div>
+    </header>
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>書目詳細資料</h2>
+
+<table style="max-width: 600px; margin-bottom: 20px; text-align: left; border-collapse: collapse; width: 100%; border: 1px solid #e2e8f0;">
+    {% for field in portal_config.detail_fields %}
+        {% if record.get(field) %}
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+            <th style="width: 150px; background: #f8fafc; padding: 12px; color: #334155;">{{ portal_config.get('custom_field_names', {}).get(field) or (COLUMN_MAP.get(field)[0] if field in COLUMN_MAP else field) }}</th>
+            <td style="padding: 12px; color: #0f172a;">
+                {% if field == 'OVN_RP_MAIN_AUTHOR' %}
+                    <a href="{{ url_for('search.do_search', q=record.get(field)) }}" style="color: var(--primary-color); text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ record.get(field) }}</a>
+                {% else %}
+                    {{ record.get(field) }}
+                {% endif %}
+            </td>
+        </tr>
+        {% endif %}
+    {% endfor %}
+    {% if permalink_token %}
+    <tr style="border-bottom: 1px solid #e2e8f0;">
+        <th style="width: 150px; background: #f8fafc; padding: 12px; color: #334155;">永久網址</th>
+        <td style="padding: 12px; color: #0f172a;">
+            <input type="text" readonly value="{{ url_for('search.permalink_view', token=permalink_token, _external=True) }}" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; color: #64748b; font-size: 0.9rem;" onclick="this.select()">
+        </td>
+    </tr>
+    {% endif %}
+</table>
+
+{% if related_docs %}
+<div class="related-docs" style="margin-top: 2rem; margin-bottom: 2rem; padding: 1.5rem; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+    <h4 style="margin-bottom: 1rem; color: #334155; font-size: 1.1rem;"><i class="bi bi-diagram-3"></i> 相關文件推薦</h4>
+    <ul style="list-style-type: none; padding-left: 0;">
+        {% for doc in related_docs %}
+        <li style="margin-bottom: 0.5rem;">
+            <a href="{{ url_for('search.get_detail', token=doc.SYS_NO | sign_doc) }}" style="color: var(--primary-color); text-decoration: none;">
+                {{ doc.TITLE }}
+            </a>
+            <span style="font-size: 0.85rem; color: #94a3b8; margin-left: 10px;">({{ doc.DATA_TYPE }})</span>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<div class="mt-4" style="display: flex; gap: 10px; margin-bottom: 20px;">
+    <button id="downloadBtn" class="btn" style="background-color: #0284c7; color: white;">下載檔案</button>
+    <a href="javascript:history.back()" class="btn" style="background-color: #64748b; color: white; text-decoration: none; padding: 6px 12px; border-radius: 4px;">返回簡目列表</a>
+</div>
+<div id="downloadMessage" style="margin-top: 10px; font-weight: bold;"></div>
+
+<script>
+document.getElementById('downloadBtn').addEventListener('click', function() {
+    // 零信任架構前端呼叫對接 (Zero-Trust API)
+    // 針對未來網域派加 [ag] 預留的實作架構，帶入跨域認證
+    const docId = "{{ record.OVC_RP_NO }}";
+    const apiUrl = `https://ag.company.local/api/download/${docId}`;
+    
+    const msgDiv = document.getElementById('downloadMessage');
+    msgDiv.style.color = '#0ea5e9';
+    msgDiv.innerText = `[模擬] 正向零信任閘道請求連線至 ${apiUrl} ...`;
+
+    // 模擬網路延遲與取得回應
+    setTimeout(() => {
+        // 第一階段: 可先向本地 API 取權限核准 (若需雙重認證)
+        fetch("{{ url_for('search_test.api_download', doc_id=record.OVC_RP_NO) }}")
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(err => { throw new Error(err.description || '閘道存取被拒絕'); });
+                }
+                return response.json();
+            })
+            .then(data => {
+                // 收到本地端 Token / 授權後，進行真正的外部下載 (發送 API)
+                msgDiv.style.color = 'green';
+                msgDiv.innerHTML = `<i class="bi bi-check-circle"></i> 授權成功！API 已發送至外部資源。<br><small style="color:gray">${data.message}</small>`;
+                // 這裡將來會放入 Window.open 或 Blob stream 接收檔案
+            })
+            .catch(error => {
+                msgDiv.style.color = 'red';
+                msgDiv.innerText = '零信任驗證失敗或無權限: ' + error.message;
+            });
+    }, 800);
+});
+</script>
+
+{% endblock %}
