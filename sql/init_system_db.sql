@@ -1,48 +1,173 @@
 -- sql/init_system_db.sql
--- 本腳本提供 `SYSTEM_DB` 在強化資安後的初始化 DDL，建立會話管理與安全防護所需的表格。
+-- Oracle DDL for the SYSTEM_DB (oracle-ai-database-free-26ai).
+-- Run as the SYSTEM_DB schema owner.  Safe to re-run: uses CREATE TABLE IF NOT EXISTS equivalent.
+-- NOTE: Oracle does not support IF NOT EXISTS natively; use exception-block pattern.
 
--- 1. 系統使用者資料表 (負責認證與授權)
-CREATE TABLE TBL_USERS (
-    USER_ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    USERNAME VARCHAR2(100) NOT NULL UNIQUE,
-    PASSWORD_HASH VARCHAR2(255) NOT NULL, -- 必須透過 werkzeug.security 保存雜湊，嚴禁明文
-    ROLE VARCHAR2(50) DEFAULT 'USER', -- 權限分級 (ADMIN / USER 等)
-    CREATED_AT DATE DEFAULT SYSDATE
-);
+-- ============================================================
+-- 1. USERS  – authentication & RBAC
+-- ============================================================
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE '
+        CREATE TABLE USERS (
+            USER_ID       VARCHAR2(100)   NOT NULL,
+            USERNAME      VARCHAR2(100)   NOT NULL,
+            PASSWORD      VARCHAR2(255)   NOT NULL,  -- pbkdf2:sha256 hash; plaintext STRICTLY FORBIDDEN
+            ROLE          VARCHAR2(50)    DEFAULT ''USER'',
+            CREATED_AT    DATE            DEFAULT SYSDATE,
+            CONSTRAINT PK_USERS        PRIMARY KEY (USER_ID),
+            CONSTRAINT UQ_USERS_NAME   UNIQUE      (USERNAME),
+            CONSTRAINT CK_USERS_ROLE  CHECK       (ROLE IN (''USER'',''ADMIN'',''TOPICADMIN''))
+        )
+    ';
+EXCEPTION
+    WHEN OTHERS THEN
+        IF SQLCODE != -955 THEN RAISE; END IF;  -- -955 = table already exists
+END;
+/
 
--- (維運提示) 部署後請透過後端產出 pbkdf2:sha256 雜湊值安全寫入預設的管理員帳號，否則系統無人可登入。
+-- ============================================================
+-- 2. SEARCH_HISTORY  – keyword audit & autocomplete source
+-- ============================================================
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE '
+        CREATE TABLE SEARCH_HISTORY (
+            ID         NUMBER          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            USER_ID    VARCHAR2(100),
+            KEYWORD    VARCHAR2(500)   NOT NULL,
+            CREATED_AT DATE            DEFAULT SYSDATE
+        )
+    ';
+EXCEPTION
+    WHEN OTHERS THEN
+        IF SQLCODE != -955 THEN RAISE; END IF;
+END;
+/
 
--- 2. 全系統稽核日誌 (Audit Log - 防滲透與內部控管命脈)
-CREATE TABLE AUDIT_LOG (
-    LOG_ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    ACTION_TYPE VARCHAR2(50) NOT NULL, -- 行為分類，例如: Login, Search, View, Download, Export, Admin
-    USER_ID NUMBER,
-    IP_ADDRESS VARCHAR2(100),
-    TARGET_ID VARCHAR2(500),         -- 關聯的操作目標 (例如 SYS_NO)
-    DETAILS CLOB,                    -- 額外參數或結果的 JSON (例如搜尋了甚麼字眼、變更了哪項設定)
-    LOG_TIME DATE DEFAULT SYSDATE
-);
+-- ============================================================
+-- 3. SAVED_SEARCHES  – persistent saved query conditions with 30-day TTL
+--    (The application deletes rows WHERE CREATED_AT < SYSDATE - 30 on each login.)
+-- ============================================================
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE '
+        CREATE TABLE SAVED_SEARCHES (
+            ID              NUMBER          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            USER_ID         VARCHAR2(100)   NOT NULL,
+            QUERY_JSON      CLOB            NOT NULL,
+            CREATED_AT      DATE            DEFAULT SYSDATE
+        )
+    ';
+EXCEPTION
+    WHEN OTHERS THEN
+        IF SQLCODE != -955 THEN RAISE; END IF;
+END;
+/
 
--- 3. 後台動態欄位設定表 (Field Config - 防止前端任意索取欄位)
-CREATE TABLE TBL_FIELD_CONFIG (
-    CONFIG_ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    DATA_TYPE VARCHAR2(50) NOT NULL, -- 資料類型 (技術報告, 史政, 逸光報, 照片)
-    FIELD_NAME VARCHAR2(100) NOT NULL, -- 資料庫底層撈取的欄位名
-    FIELD_LABEL VARCHAR2(100) NOT NULL, -- 顯示在使用者介面的名稱
-    SHOW_IN_LIST CHAR(1) DEFAULT 'Y' CHECK (SHOW_IN_LIST IN ('Y', 'N')),
-    SHOW_IN_DETAIL CHAR(1) DEFAULT 'Y' CHECK (SHOW_IN_DETAIL IN ('Y', 'N')),
-    SORT_ORDER NUMBER DEFAULT 0,
-    CONSTRAINT UQ_CONFIG UNIQUE (DATA_TYPE, FIELD_NAME)
-);
+-- ============================================================
+-- 4. THEMES  – topic-collection metadata stored in Oracle
+--    (Supplementary to the JSON file approach; provides FK-safe owner)
+-- ============================================================
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE '
+        CREATE TABLE THEMES (
+            THEME_ID    NUMBER          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            THEME_NAME  VARCHAR2(100)   NOT NULL UNIQUE,
+            TITLE       VARCHAR2(300)   NOT NULL,
+            CREATED_BY  VARCHAR2(100),
+            CREATED_AT  DATE            DEFAULT SYSDATE,
+            UPDATED_AT  DATE            DEFAULT SYSDATE
+        )
+    ';
+EXCEPTION
+    WHEN OTHERS THEN
+        IF SQLCODE != -955 THEN RAISE; END IF;
+END;
+/
 
--- 預設插入一些核心欄位展示範例，可交由後台操作
-INSERT INTO TBL_FIELD_CONFIG (DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
-VALUES ('技術報告', 'OVC_YEAR', '年度', 'Y', 'Y', 1);
+-- ============================================================
+-- 5. AUDIT_LOGS  – immutable security audit trail
+-- ============================================================
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE '
+        CREATE TABLE AUDIT_LOGS (
+            LOG_ID      NUMBER          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            ACTION_TYPE VARCHAR2(50)    NOT NULL,   -- Login / Search / Download / Export / Admin ...
+            USER_ID     VARCHAR2(100),
+            IP_ADDRESS  VARCHAR2(45),               -- supports IPv6
+            TARGET_ID   VARCHAR2(500),
+            DETAILS     CLOB,
+            LOG_TIME    DATE            DEFAULT SYSDATE
+        )
+    ';
+EXCEPTION
+    WHEN OTHERS THEN
+        IF SQLCODE != -955 THEN RAISE; END IF;
+END;
+/
 
-INSERT INTO TBL_FIELD_CONFIG (DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
-VALUES ('技術報告', 'OVC_SECRET_LV_CDE', '機密等級', 'Y', 'Y', 2);
+-- ============================================================
+-- 6. USER_BOOKMARKS  – "我的書房" personal bookmark list
+--    App logic enforces MAX 100 bookmarks per user before INSERT.
+-- ============================================================
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE '
+        CREATE TABLE USER_BOOKMARKS (
+            ID          NUMBER          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            USER_ID     VARCHAR2(100)   NOT NULL,
+            SYS_NO      VARCHAR2(200)   NOT NULL,
+            DATA_TYPE   VARCHAR2(50)    NOT NULL,
+            ADDED_AT    DATE            DEFAULT SYSDATE,
+            CONSTRAINT UQ_BOOKMARK UNIQUE (USER_ID, SYS_NO)
+        )
+    ';
+EXCEPTION
+    WHEN OTHERS THEN
+        IF SQLCODE != -955 THEN RAISE; END IF;
+END;
+/
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX IDX_BM_USER ON USER_BOOKMARKS(USER_ID)';
+EXCEPTION WHEN OTHERS THEN NULL; END;
+/
 
-INSERT INTO TBL_FIELD_CONFIG (DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
-VALUES ('史政照片', 'OVN_TO_PLACE', '發生地點', 'Y', 'Y', 1);
+-- ============================================================
+-- 7. Indexes for common query patterns
+-- ============================================================
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX IDX_SRCH_HIST_USER ON SEARCH_HISTORY(USER_ID)';
+EXCEPTION WHEN OTHERS THEN NULL; END;
+/
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX IDX_SRCH_HIST_KW   ON SEARCH_HISTORY(KEYWORD)';
+EXCEPTION WHEN OTHERS THEN NULL; END;
+/
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX IDX_SAVED_USER      ON SAVED_SEARCHES(USER_ID)';
+EXCEPTION WHEN OTHERS THEN NULL; END;
+/
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX IDX_SAVED_CREATED   ON SAVED_SEARCHES(CREATED_AT)';
+EXCEPTION WHEN OTHERS THEN NULL; END;
+/
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX IDX_AUDIT_USER      ON AUDIT_LOGS(USER_ID)';
+EXCEPTION WHEN OTHERS THEN NULL; END;
+/
+DECLARE
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX IDX_AUDIT_TIME      ON AUDIT_LOGS(LOG_TIME)';
+EXCEPTION WHEN OTHERS THEN NULL; END;
+/
 
 COMMIT;

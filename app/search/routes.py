@@ -6,7 +6,7 @@ import sys
 import os
 import json
 from collections import Counter
-from flask import render_template, request, Response, abort, current_app, send_file, session, jsonify
+from flask import render_template, request, Response, abort, current_app, send_file, session, jsonify, flash
 from app.search import bp
 from app.db_manager import execute_query, execute_update, get_system_db_conn, get_data_db_conn, log_audit
 from app.auth.routes import login_required, admin_required, topicadmin_required
@@ -196,9 +196,10 @@ def browse():
 @login_required
 def do_search():
     """
-    Task02: 主要檢索功能入口。
-    不再依賴 GLOBAL_SEARCH_INDEX，直接透過 build_search_sql 查詢 DATA_DB。
+    主要關鍵字查詢功能入口。
+    直接透過 build_search_sql 查詢 DATA_DB（不依賴 GLOBAL_SEARCH_INDEX）。
     支援分表分類（UNION ALL）、分頁、字雲、Facets。
+    儲存本次搜尋 URL 至 session，供詳目頁「返回簡目」使用。
     """
     from app.oracle_db import build_search_sql, execute_query as oracle_execute
     try:
@@ -209,6 +210,9 @@ def do_search():
                 page = 1
         except ValueError:
             page = 1
+
+        # ── 儲存本次完整搜尋 URL，供詳目頁「返回簡目」按鈕使用 ──
+        session['last_search_url'] = request.url
 
         if q:
             insert_hist_sql = "INSERT INTO SEARCH_HISTORY (USER_ID, KEYWORD) VALUES (:1, :2)"
@@ -222,7 +226,7 @@ def do_search():
         dept_filter = request.args.get('dept')
         sec_lvl_filter = request.args.get('sec_lvl')
         cat_name_filter = request.args.get('cat_name')
-        
+
         browse_filters = []
         if year_filter:
             browse_filters.append({'category': '年度', 'operator': 'AND', 'value': year_filter})
@@ -238,7 +242,7 @@ def do_search():
         items_per_page = current_app.config.get('ITEMS_PER_PAGE', 50)
         offset = (page - 1) * items_per_page
 
-        # 建構 UNION ALL SQL（Task04）
+        # 建構 UNION ALL SQL
         base_sql, param_dict = build_search_sql(
             keyword=q,
             advanced_filters=browse_filters if browse_filters else None,
@@ -579,40 +583,170 @@ def autocomplete_suggestions():
     results = execute_query(lambda: get_system_db_conn(), sql, [user_id, f"%{q}%"])
     return jsonify([r.get('KEYWORD') for r in results])
 
-@bp.route('/api/saved_searches', methods=['GET', 'POST'])
+@bp.route('/save_search', methods=['POST'])
 @login_required
-def saved_searches():
+def save_search():
+    """
+    實作「常用搜尋」儲存邏輯。
+    嚴格限制每位使用者最多 10 筆。
+    """
     user_id = session.get('user_id')
-    if request.method == 'POST':
-        data = request.json
-        name = data.get('name')
-        conditions = json.dumps(data.get('conditions', {}), ensure_ascii=False)
-        from app.db_manager import execute_update
-        execute_update(lambda: get_system_db_conn(), 
-                       "INSERT INTO SAVED_SEARCHES (USER_ID, SEARCH_NAME, CONDITIONS_JSON) VALUES (:1, :2, :3)", 
-                       [user_id, name, conditions])
-        return jsonify({"status": "success"})
+    # 抓取目前搜尋的所有參數
+    query_params = request.form.to_dict()
+    # 移除分頁參數
+    query_params.pop('page', None)
     
-    # GET
-    sql = "SELECT ROWID, SEARCH_NAME, CONDITIONS_JSON, CREATED_AT FROM SAVED_SEARCHES WHERE USER_ID = :1 ORDER BY CREATED_AT DESC"
+    query_json = json.dumps(query_params, ensure_ascii=False)
+
+    # 1. 檢查目前筆數
+    count_sql = "SELECT COUNT(*) AS C FROM SAVED_SEARCHES WHERE USER_ID = :1"
+    count_res = execute_query(lambda: get_system_db_conn(), count_sql, [user_id])
+    current_count = (count_res[0].get('C', 0) or 0) if count_res else 0
+
+    if current_count >= 10:
+        flash("儲存失敗：常用搜尋已達 10 筆上限，請先刪除舊紀錄。", "error")
+        return redirect(request.referrer or url_for('search.index'))
+
+    # 2. 執行插入
+    insert_sql = "INSERT INTO SAVED_SEARCHES (USER_ID, QUERY_JSON) VALUES (:1, :2)"
+    execute_update(lambda: get_system_db_conn(), insert_sql, [user_id, query_json])
+    
+    flash("搜尋條件已成功儲存至常用搜尋。", "success")
+    return redirect(request.referrer or url_for('search.index'))
+
+@bp.route('/api/saved_searches', methods=['GET'])
+@login_required
+def api_get_saved_searches():
+    """API: 列出登入者所有儲存查詢。"""
+    user_id = session.get('user_id')
+    db_mode = getattr(Config, 'DATA_DB_MODE', 'ORACLE')
+    if db_mode == 'SQLITE':
+        sql = "SELECT ROWID AS ID, QUERY_JSON, CREATED_AT FROM SAVED_SEARCHES WHERE USER_ID = :1 ORDER BY CREATED_AT DESC LIMIT 10"
+    else:
+        sql = "SELECT ID, QUERY_JSON, CREATED_AT FROM SAVED_SEARCHES WHERE USER_ID = :1 ORDER BY CREATED_AT DESC FETCH FIRST 10 ROWS ONLY"
+    
     results = execute_query(lambda: get_system_db_conn(), sql, [user_id])
     res = []
     for r in results:
+        try:
+            q_data = json.loads(r.get('QUERY_JSON') or '{}')
+        except:
+            q_data = {}
+            
+        # 建立一個友善的顯示名稱
+        name = q_data.get('q') or "全系統檢索"
+        filters = []
+        if q_data.get('year'): filters.append(f"年度:{q_data['year']}")
+        if q_data.get('dept'): filters.append(f"單位:{q_data['dept']}")
+        if filters:
+            name += f" ({', '.join(filters)})"
+            
         res.append({
-            "id": r.get('ROWID'),
-            "name": r.get('SEARCH_NAME'),
-            "conditions": json.loads(r.get('CONDITIONS_JSON', '{}')),
-            "created_at": r.get('CREATED_AT')
+            "id": r.get('ID') or r.get('ROWID'),
+            "name": name,
+            "query": q_data,
+            "created_at": str(r.get('CREATED_AT', ''))
         })
     return jsonify(res)
 
-@bp.route('/api/saved_searches/<int:sid>', methods=['DELETE'])
+@bp.route('/api/saved_searches/<sid>', methods=['DELETE', 'POST'])
 @login_required
 def delete_saved_search(sid):
+    """刪除常用搜尋。支援 DELETE 與 POST (用於簡單表單或 AJAX)。"""
     user_id = session.get('user_id')
-    from app.db_manager import execute_update
-    execute_update(lambda: get_system_db_conn(), "DELETE FROM SAVED_SEARCHES WHERE ROWID = :1 AND USER_ID = :2", [sid, user_id])
-    return jsonify({"status": "success"})
+    db_mode = getattr(Config, 'DATA_DB_MODE', 'ORACLE')
+    if db_mode == 'SQLITE':
+        del_sql = "DELETE FROM SAVED_SEARCHES WHERE ROWID = :1 AND USER_ID = :2"
+    else:
+        del_sql = "DELETE FROM SAVED_SEARCHES WHERE ID = :1 AND USER_ID = :2"
+    
+    execute_update(lambda: get_system_db_conn(), del_sql, [sid, user_id])
+    
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.method == 'DELETE':
+        return jsonify({"status": "success"})
+    
+    flash("已刪除該筆常用搜尋。", "success")
+    return redirect(request.referrer or url_for('search.index'))
+
+
+
+# ============================================================
+# Task 2 – 我的書房 (My Library / Bookmarks)
+# ============================================================
+_BOOKMARK_MAX = 100
+
+@bp.route('/add_bookmark', methods=['POST'])
+@login_required
+def add_bookmark():
+    """新增書籤，限制 100 筆。"""
+    user_id = session.get('user_id')
+    sys_no = request.form.get('sys_no')
+    data_type = request.form.get('data_type')
+    
+    if not sys_no or not data_type:
+        flash("參數錯誤，無法收藏。", "error")
+        return redirect(request.referrer or url_for('search.index'))
+
+    # 1. 檢查上限
+    count_sql = "SELECT COUNT(*) AS C FROM USER_BOOKMARKS WHERE USER_ID = :1"
+    count_res = execute_query(lambda: get_system_db_conn(), count_sql, [user_id])
+    current_count = (count_res[0].get('C', 0) or 0) if count_res else 0
+
+    if current_count >= _BOOKMARK_MAX:
+        flash("收藏失敗：您的書房已達 100 筆上限。", "error")
+        return redirect(request.referrer or url_for('search.index'))
+
+    # 2. 插入 (UNIQUE CONSTRAINT 會處理重複收藏)
+    try:
+        insert_sql = "INSERT INTO USER_BOOKMARKS (USER_ID, SYS_NO, DATA_TYPE) VALUES (:1, :2, :3)"
+        execute_update(lambda: get_system_db_conn(), insert_sql, [user_id, sys_no, data_type])
+        flash("已成功加入您的書房。", "success")
+    except Exception:
+        flash("該項目已在您的書房中。", "info")
+        
+    return redirect(request.referrer or url_for('search.index'))
+
+@bp.route('/remove_bookmark/<sys_no>', methods=['POST', 'DELETE'])
+@login_required
+def remove_bookmark(sys_no):
+    """移除書籤。"""
+    user_id = session.get('user_id')
+    delete_sql = "DELETE FROM USER_BOOKMARKS WHERE USER_ID = :1 AND SYS_NO = :2"
+    execute_update(lambda: get_system_db_conn(), delete_sql, [user_id, sys_no])
+    
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.method == 'DELETE':
+        return jsonify({"status": "success"})
+        
+    flash("已從您的書房移除。", "success")
+    return redirect(request.referrer or url_for('search.my_library'))
+
+@bp.route('/my_library')
+@login_required
+def my_library():
+    """展示書房內的收藏清單，並從 DATA_DB 抓取最新標題。"""
+    user_id = session.get('user_id')
+    
+    # 1. 抓取書籤列表
+    bm_sql = "SELECT SYS_NO, DATA_TYPE, ADDED_AT FROM USER_BOOKMARKS WHERE USER_ID = :1 ORDER BY ADDED_AT DESC"
+    bookmarks = execute_query(lambda: get_system_db_conn(), bm_sql, [user_id])
+    
+    # 2. 為了顯示標題，需要去 DATA_DB 抓取 (簡化處理：此處僅展示連結，若需標題可透過 UNION 查詢)
+    # 實務上我們在 GLOBAL_SEARCH_INDEX 裡有快取，可以利用
+    enriched_bookmarks = []
+    for bm in bookmarks:
+        detail_sql = "SELECT TITLE FROM GLOBAL_SEARCH_INDEX WHERE SYS_NO = :1"
+        detail_res = execute_query(lambda: get_system_db_conn(), detail_sql, [bm['SYS_NO']])
+        title = detail_res[0]['TITLE'] if detail_res else bm['SYS_NO']
+        enriched_bookmarks.append({
+            'sys_no': bm['SYS_NO'],
+            'data_type': bm['DATA_TYPE'],
+            'added_at': bm['ADDED_AT'],
+            'title': title
+        })
+
+    log_audit('View', user_id, request.remote_addr, 'MyLibrary', "瀏覽我的書房")
+    return render_template('my_library.html', bookmarks=enriched_bookmarks, max_count=_BOOKMARK_MAX)
+
 
 
 
@@ -702,66 +836,83 @@ def export_data():
         q = request.args.get('q', '').strip()
         fmt = request.args.get('format', 'excel').lower()
         log_audit('Export_Attempt', session.get('user_id'), request.remote_addr, q, f"嘗試匯出全表 {fmt}")
-        
+
+        # ── 記憶體保護：強制最多 1000 筆 ──────────────────────────────────────
+        export_max = current_app.config.get('EXPORT_MAX_ROWS', 1000)
+
         where_clause = "1=1"
         params = []
         if q:
             where_clause = "SEARCH_TEXT LIKE :1"
             params.append(f"%{q}%")
-            
+
+        # 先計算總筆數，決定是否需要警告
+        count_sql = f"SELECT COUNT(*) AS TOTAL FROM GLOBAL_SEARCH_INDEX WHERE {where_clause}"
+        count_res = execute_query(lambda: get_system_db_conn(), count_sql, params)
+        total_count = (count_res[0].get('TOTAL', 0) or 0) if count_res else 0
+
+        if total_count > export_max:
+            flash(f"為保護伺服器效能，僅匯出前 {export_max} 筆資料。", 'warning')
+
+        db_mode = current_app.config.get('DATA_DB_MODE', 'ORACLE')
+        if db_mode == 'SQLITE':
+            limit_clause = f"LIMIT {export_max}"
+        else:
+            limit_clause = f"FETCH FIRST {export_max} ROWS ONLY"
+
         search_sql = f"""
             SELECT DATA_TYPE, SYS_NO, TITLE, SUMMARY, AUTHOR, PUBLISH_DATE, YEAR, DEPT_NAME, SECRET_LV_CDE
-            FROM GLOBAL_SEARCH_INDEX 
+            FROM GLOBAL_SEARCH_INDEX
             WHERE {where_clause}
-            ORDER BY TYPE_SORT_ORDER ASC, SYS_NO DESC 
+            ORDER BY TYPE_SORT_ORDER ASC, SYS_NO DESC
+            {limit_clause}
         """
         results = execute_query(lambda: get_system_db_conn(), search_sql, params)
-        
+
         if not results:
             return "查無資料可供匯出 Excel", 404
-            
+
         df = pd.DataFrame(results)
         df.rename(columns={
             'DATA_TYPE': '資料類型', 'SYS_NO': '系統識別碼', 'TITLE': '標題',
             'SUMMARY': '摘要', 'AUTHOR': '作者/相關人員', 'PUBLISH_DATE': '發布/發生日期',
             'YEAR': '年度', 'DEPT_NAME': '單位名稱', 'SECRET_LV_CDE': '機密等級'
         }, inplace=True)
-        
+
         safe_q = "".join([c for c in q if c.isalnum()])
         base_name = f"export_{safe_q if safe_q else 'all'}"
-        
+
         output = BytesIO()
         if fmt == 'csv':
             df.to_csv(output, index=False, encoding='utf-8-sig')
             filename = f"{base_name}.csv"
             mimetype = 'text/csv'
         elif fmt == 'txt':
-            # 書目格式 txt 輸出
             txt_content = ""
             for idx, row in df.iterrows():
                 for col in df.columns:
                     txt_content += f"{col}: {row[col]}\n"
-                txt_content += "="*50 + "\n"
+                txt_content += "=" * 50 + "\n"
             output.write(txt_content.encode('utf-8'))
             filename = f"{base_name}.txt"
             mimetype = 'text/plain'
-        else: # default excel
+        else:  # default excel
             with pd.ExcelWriter(output, engine='openpyxl') as writer:
-                df.to_excel(writer, index=False, sheet_name='防滲透系統機密匯出')
+                df.to_excel(writer, index=False, sheet_name='機構典藏系統匯出')
             filename = f"{base_name}.xlsx"
             mimetype = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            
+
         output.seek(0)
-        
+
         log_audit('Export_Success', session.get('user_id'), request.remote_addr, filename, f"成功匯出 {len(results)} 筆")
-        
+
         return send_file(
-            output, 
-            as_attachment=True, 
-            download_name=filename, 
+            output,
+            as_attachment=True,
+            download_name=filename,
             mimetype=mimetype
         )
-        
+
     except Exception as e:
         current_app.logger.error(f"匯出發生錯誤: {str(e)}")
         log_audit('Export_Error', session.get('user_id'), request.remote_addr, q, f"匯出錯誤: {str(e)}")
@@ -781,18 +932,35 @@ def trigger_sync_index():
     except Exception as e:
         return jsonify({"status": "error", "message": f"快取同步失敗：{str(e)}"}), 500
 
-@bp.route('/api/suggestions')
-@login_required
-def api_suggestions():
-    q = request.args.get('q', '').strip()
-    if not q:
-        return jsonify([])
+# NOTE: /api/suggestions is already defined at line ~566 as autocomplete_suggestions().
+# This duplicate route has been removed to avoid Flask's "overwriting an existing endpoint" error.
+
+
+def purge_expired_saved_searches(user_id):
+    """
+    Lightweight TTL-based cleanup for SAVED_SEARCHES.
+    Deletes records older than 30 days for the given user.
+    Called on every successful login to prevent the free-tier SYSTEM_DB from bloating.
+    This is intentionally scoped per-user rather than global to keep each delete small.
+    """
     try:
-        # 從歷史紀錄中找出類似的關鍵字 (SQLite 語法)
-        sql = "SELECT DISTINCT KEYWORD FROM SEARCH_HISTORY WHERE KEYWORD LIKE :1 LIMIT 10"
-        results = execute_query(lambda: get_system_db_conn(), sql, [f"%{q}%"])
-        suggestions = [r['KEYWORD'] for r in results]
-        return jsonify(suggestions)
+        db_mode = Config.DATA_DB_MODE if hasattr(Config, 'DATA_DB_MODE') else 'ORACLE'
+        if db_mode == 'SQLITE':
+            # SQLite: use datetime arithmetic
+            purge_sql = """
+                DELETE FROM SAVED_SEARCHES
+                WHERE USER_ID = :1
+                  AND CREATED_AT < datetime('now', '-30 days')
+            """
+        else:
+            # Oracle: use SYSDATE arithmetic
+            purge_sql = """
+                DELETE FROM SAVED_SEARCHES
+                WHERE USER_ID = :1
+                  AND CREATED_AT < SYSDATE - 30
+            """
+        execute_update(lambda: get_system_db_conn(), purge_sql, [user_id])
     except Exception as e:
-        current_app.logger.error(f"Suggestions error: {e}")
-        return jsonify([])
+        # Non-fatal: log and continue; do not block the login flow.
+        import logging
+        logging.getLogger(__name__).warning(f"Saved searches TTL purge failed for user {user_id}: {e}")

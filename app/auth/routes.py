@@ -76,6 +76,14 @@ def login():
                     session['username'] = user.get('USERNAME')
                     session['role'] = user.get('ROLE')
                     log_audit('Login', session['user_id'], request.remote_addr, username, "登入成功")
+
+                    # ── 登入後自動清除 30 天年前的已儲存查詢（TTL 機制） ──
+                    try:
+                        from app.search.routes import purge_expired_saved_searches
+                        purge_expired_saved_searches(user.get('USER_ID'))
+                    except Exception as purge_err:
+                        current_app.logger.warning(f"Saved search purge skipped: {purge_err}")
+
                     return redirect(url_for('search.index'))
                 else:
                     log_audit('Login', None, request.remote_addr, username, "登入失敗：密碼錯誤")

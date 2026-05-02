@@ -13,10 +13,22 @@
         </div>
 
         <div class="search-container" style="margin-bottom: 2rem;">
-            <form action="{{ url_for('search.do_search') }}" method="GET" style="max-width: 800px; margin: 0 auto; background: rgba(255, 255, 255, 0.9); padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);">
-                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
-                    <input type="text" name="q" id="search-input-index" class="search-input" placeholder="請輸入關鍵字、人員名稱或單位..." autocomplete="off" list="suggestion-list-index" style="flex: 1; min-width: 300px;">
+            <form action="{{ url_for('search.do_search') }}" method="GET" class="search-form" style="max-width: 800px; margin: 0 auto; background: rgba(255, 255, 255, 0.9); padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);">
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; align-items: center;">
+                    <input type="text" name="q" id="search-input-index" class="search-input"
+                           placeholder="請輸入關鍵字、人員名稱或單位..." autocomplete="off"
+                           list="suggestion-list-index" style="flex: 1; min-width: 280px;">
                     <button type="submit" class="btn" style="padding: 0.8rem 2.5rem; font-weight: bold;">搜尋</button>
+
+                    {# Task 1: 常用搜尋下拉 #}
+                    {% if session.get('user_id') %}
+                    <details id="saved-search-details" class="saved-search-dropdown">
+                        <summary><i class="bi bi-clock-history"></i> 常用搜尋</summary>
+                        <div class="saved-search-list" id="saved-search-list">
+                            <div style="padding: 0.5rem 1rem; color: #94a3b8; font-size: 0.82rem;">載入中...</div>
+                        </div>
+                    </details>
+                    {% endif %}
                 </div>
                 
                 <datalist id="suggestion-list-index"></datalist>
@@ -134,7 +146,7 @@
 </div>
 
 <script>
-    // 簡單的關鍵字補全預覽 (Task04)
+    // 關鍵字與樔 autocomplete
     const searchInput = document.getElementById('search-input-index');
     const suggestionList = document.getElementById('suggestion-list-index');
 
@@ -144,7 +156,6 @@
             suggestionList.innerHTML = '';
             return;
         }
-
         try {
             const res = await fetch(`{{ url_for('search.api_suggestions') }}?q=${encodeURIComponent(val)}`);
             const data = await res.json();
@@ -158,5 +169,88 @@
             console.error("Suggestion error:", err);
         }
     });
+
+    // Task 1: 常用搜尋下拉 – 在 <details> 開啟時載入
+    {% if session.get('user_id') %}
+    var _ssLoaded = false;
+    var _ssDetails = document.getElementById('saved-search-details');
+    if (_ssDetails) {
+        _ssDetails.addEventListener('toggle', function () {
+            if (_ssDetails.open && !_ssLoaded) {
+                _ssLoaded = true;
+                refreshSavedSearches();
+            }
+        });
+    }
+
+    async function refreshSavedSearches() {
+        try {
+            const res = await fetch('{{ url_for("search.api_get_saved_searches") }}');
+            const data = await res.json();
+            var list = document.getElementById('saved-search-list');
+            list.innerHTML = '';
+            if (!data.length) {
+                list.innerHTML = '<div style="padding:0.5rem 1rem;color:#94a3b8;font-size:0.82rem">尚無儲存的常用搜尋</div>';
+                return;
+            }
+            data.forEach(function (ss) {
+                var item = document.createElement('div');
+                item.className = 'saved-search-item';
+                item.style.display = 'flex';
+                item.style.justifyContent = 'space-between';
+                item.style.alignItems = 'center';
+                item.style.padding = '8px 12px';
+                item.style.borderBottom = '1px solid #f1f5f9';
+
+                var label = document.createElement('span');
+                label.textContent = ss.name;
+                label.style.cursor = 'pointer';
+                label.style.flexGrow = '1';
+                label.title = "套用此搜尋條件";
+                label.addEventListener('click', function () {
+                    // 套用條件
+                    var url = new URL('{{ url_for("search.do_search") }}', window.location.origin);
+                    for (var key in ss.query) {
+                        url.searchParams.append(key, ss.query[key]);
+                    }
+                    window.location.href = url.toString();
+                });
+
+                var delBtn = document.createElement('button');
+                delBtn.innerHTML = '<i class="bi bi-trash"></i>';
+                delBtn.className = 'btn btn-sm btn-outline-danger';
+                delBtn.style.padding = '2px 6px';
+                delBtn.style.marginLeft = '8px';
+                delBtn.title = "刪除此紀錄";
+                delBtn.addEventListener('click', async function (e) {
+                    e.stopPropagation();
+                    if (!confirm('確定要刪除此常用搜尋紀錄嗎？')) return;
+                    try {
+                        const delRes = await fetch('{{ url_for("search.delete_saved_search", sid="SID") }}'.replace('SID', ss.id), {
+                            method: 'DELETE',
+                            headers: {'X-Requested-With': 'XMLHttpRequest'}
+                        });
+                        if (delRes.ok) {
+                            item.remove();
+                            if (list.children.length === 0) {
+                                list.innerHTML = '<div style="padding:0.5rem 1rem;color:#94a3b8;font-size:0.82rem">尚無儲存的常用搜尋</div>';
+                            }
+                        }
+                    } catch (err) {
+                        alert("刪除失敗");
+                    }
+                });
+
+                item.appendChild(label);
+                item.appendChild(delBtn);
+                list.appendChild(item);
+            });
+        } catch (err) {
+            document.getElementById('saved-search-list').innerHTML =
+                '<div style="padding:0.5rem 1rem;color:#ef4444;font-size:0.82rem">載入失敗</div>';
+        }
+    }
+    {% endif %}
+
 </script>
 {% endblock %}

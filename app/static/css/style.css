@@ -290,3 +290,193 @@ header a.logo {
     outline: none;
     border-color: var(--primary-color);
 }
+
+/* ============================================================
+   Anti-Purple Policy
+   Override any browser/Bootstrap default purple tones
+   (visited links, active states, indigo backgrounds, etc.)
+   Replace all with blue (#3b82f6) or neutral gray (#64748b).
+   ============================================================ */
+a:visited, 
+.visited-link {
+    color: #2563eb !important;          /* kill purple visited-link colour - Force Blue */
+}
+a:active,
+button:active {
+    color: #1d4ed8 !important;
+}
+/* Bootstrap / theme utilities that inject indigo/purple */
+.bg-primary, .btn-primary, .bg-indigo, .bg-purple { background-color: var(--primary-color) !important; border-color: var(--primary-color) !important; }
+.text-primary, .text-indigo, .text-purple         { color: var(--primary-color) !important; }
+.border-primary, .border-indigo, .border-purple   { border-color: var(--primary-color) !important; }
+.btn-outline-primary, .btn-outline-indigo         { color: var(--primary-color) !important; border-color: var(--primary-color) !important; }
+.btn-outline-primary:hover                        { background-color: var(--primary-color) !important; color: #fff !important; }
+/* keyword-tag originally uses indigo (#3730a3) – neutralise */
+.keyword-tag                                      { color: #1e40af !important; background: #e0f2fe !important; border-color: #3b82f6 !important; }
+.keyword-tag:hover                                { background: #dbeafe !important; color: #1d4ed8 !important; }
+
+/* ============================================================
+   Dynamic Themes (Task 4)
+   ============================================================ */
+.theme-yellow {
+    --primary-color: #f59e0b;
+    --primary-hover: #d97706;
+}
+.theme-yellow .detail-type-header {
+    background: #fef3c7 !important;
+    border-left: 5px solid #f59e0b !important;
+    color: #92400e !important;
+}
+.theme-yellow table {
+    border: 2px solid #f59e0b !important;
+}
+.theme-yellow th {
+    background: #fef9c3 !important;   /* Light yellow for headers */
+    color: #854d0e !important;
+}
+
+/* ============================================================
+   Loading Overlay (Task 5 – prevent double-submit)
+   ============================================================ */
+#loading-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(3px);
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+#loading-overlay.is-active {
+    display: flex;
+}
+.loading-spinner {
+    width: 52px;
+    height: 52px;
+    border: 5px solid rgba(255,255,255,0.25);
+    border-top-color: #60a5fa;
+    border-radius: 50%;
+    animation: spin 0.85s linear infinite;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+.loading-text {
+    color: #f8fafc;
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+/* ============================================================
+   Bookmark / My Library buttons
+   ============================================================ */
+.btn-bookmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.5rem 1.1rem;
+    background: #fff;
+    color: #f59e0b;
+    border: 2px solid #f59e0b;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    text-decoration: none;
+}
+.btn-bookmark:hover,
+.btn-bookmark.is-saved {
+    background: #f59e0b;
+    color: #fff;
+}
+.btn-danger-sm {
+    padding: 0.3rem 0.75rem;
+    background: #ef4444;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+.btn-danger-sm:hover { background: #dc2626; }
+
+/* ============================================================
+   Saved Search dropdown
+   ============================================================ */
+.saved-search-dropdown {
+    position: relative;
+    display: inline-block;
+}
+.saved-search-dropdown summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 0.6rem 1rem;
+    background: #f1f5f9;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #334155;
+    user-select: none;
+}
+.saved-search-dropdown summary::-webkit-details-marker { display: none; }
+.saved-search-dropdown[open] summary { border-radius: 8px 8px 0 0; }
+.saved-search-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 240px;
+    background: #fff;
+    border: 1px solid var(--border-color);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+    z-index: 200;
+    padding: 0.4rem 0;
+}
+.saved-search-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    font-size: 0.85rem;
+    color: #334155;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.saved-search-item:hover { background: #f8fafc; }
+.saved-search-item span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ============================================================
+   Detail page – 逸光報 Yellow Theme (Task 4)
+   Applied via data-type attribute on <main> wrapper.
+   ============================================================ */
+[data-detail-type="逸光報"] .detail-table th {
+    background: #fef9c3 !important;   /* light yellow */
+    color: #78350f !important;
+}
+[data-detail-type="逸光報"] .detail-table {
+    border: 2px solid #fbbf24 !important;
+}
+[data-detail-type="逸光報"] .detail-section-header {
+    background: #fbbf24;
+    color: #1c1917;
+}
+/* Other three types: clean neutral */
+[data-detail-type="技術報告"] .detail-type-header,
+[data-detail-type="史政"] .detail-type-header,
+[data-detail-type="史政照片"] .detail-type-header {
+    background: #f8fafc;
+    border-left: 4px solid var(--primary-color);
+    padding: 0.6rem 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    color: #334155;
+    font-weight: 600;
+}

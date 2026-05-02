@@ -130,27 +130,84 @@ def audit_logs_view():
 def manage_users():
     from app.db_manager import execute_query, execute_update, get_system_db_conn
     from werkzeug.security import generate_password_hash
-    
+
     if request.method == 'POST':
-        action = request.form.get('action')
-        user_id = request.form.get('user_id')
+        action   = request.form.get('action')
+        user_id  = request.form.get('user_id')
         username = request.form.get('username')
         password = request.form.get('password')
-        role = request.form.get('role', 'testuser')
-        
+        role     = request.form.get('role', 'testuser')
+
         if action == 'add':
             hashed_pw = generate_password_hash(password, method='pbkdf2:sha256')
-            execute_update(lambda: get_system_db_conn(), "INSERT INTO USERS (USER_ID, USERNAME, PASSWORD, ROLE) VALUES (:1, :2, :3, :4)", [user_id, username, hashed_pw, role])
+            execute_update(
+                lambda: get_system_db_conn(),
+                "INSERT INTO USERS (USER_ID, USERNAME, PASSWORD, ROLE) VALUES (:1, :2, :3, :4)",
+                [user_id, username, hashed_pw, role]
+            )
         elif action == 'reset':
             hashed_pw = generate_password_hash(password, method='pbkdf2:sha256')
-            execute_update(lambda: get_system_db_conn(), "UPDATE USERS SET PASSWORD = :1 WHERE USER_ID = :2", [hashed_pw, user_id])
+            execute_update(
+                lambda: get_system_db_conn(),
+                "UPDATE USERS SET PASSWORD = :1 WHERE USER_ID = :2",
+                [hashed_pw, user_id]
+            )
         elif action == 'delete':
-            execute_update(lambda: get_system_db_conn(), "DELETE FROM USERS WHERE USER_ID = :1", [user_id])
-            
+            execute_update(
+                lambda: get_system_db_conn(),
+                "DELETE FROM USERS WHERE USER_ID = :1",
+                [user_id]
+            )
         return redirect(url_for('admin.manage_users'))
 
-    users = execute_query(lambda: get_system_db_conn(), "SELECT USER_ID, USERNAME, ROLE FROM USERS")
-    return render_template('admin/users.html', users=users)
+    # ── Server-side pagination + search (Task 3) ──────────────────────────
+    from config import Config as _Cfg
+    PAGE_SIZE = 50
+    try:
+        page = max(1, int(request.args.get('page', 1)))
+    except ValueError:
+        page = 1
+    offset = (page - 1) * PAGE_SIZE
+
+    q_search = request.args.get('q', '').strip()
+    db_mode  = getattr(_Cfg, 'DATA_DB_MODE', 'ORACLE')
+
+    if q_search:
+        like_val = f"%{q_search}%"
+        where    = "WHERE USER_ID LIKE :1 OR USERNAME LIKE :2"
+        base_params = [like_val, like_val]
+    else:
+        where       = ""
+        base_params = []
+
+    # Count total
+    count_sql = f"SELECT COUNT(*) AS TOTAL FROM USERS {where}"
+    count_res = execute_query(lambda: get_system_db_conn(), count_sql, base_params)
+    total_users = (count_res[0].get('TOTAL', 0) or 0) if count_res else 0
+    total_pages = max(1, (total_users + PAGE_SIZE - 1) // PAGE_SIZE)
+
+    # Fetch page
+    if db_mode == 'SQLITE':
+        page_sql = (
+            f"SELECT USER_ID, USERNAME, ROLE FROM USERS {where}"
+            f" ORDER BY USER_ID LIMIT {PAGE_SIZE} OFFSET {offset}"
+        )
+    else:
+        page_sql = (
+            f"SELECT USER_ID, USERNAME, ROLE FROM USERS {where}"
+            f" ORDER BY USER_ID"
+            f" OFFSET {offset} ROWS FETCH NEXT {PAGE_SIZE} ROWS ONLY"
+        )
+    users = execute_query(lambda: get_system_db_conn(), page_sql, base_params)
+
+    return render_template(
+        'admin/users.html',
+        users=users,
+        page=page,
+        total_pages=total_pages,
+        total_users=total_users,
+        q_search=q_search,
+    )
 
 @bp.route('/health', methods=['GET'])
 @admin_required
@@ -175,14 +232,27 @@ def system_health():
     try:
         res_idx = execute_query(lambda: get_system_db_conn(), "SELECT COUNT(*) AS C FROM GLOBAL_SEARCH_INDEX", [])
         idx_count = res_idx[0]['C'] if res_idx else 0
-        recent_searches = execute_query(lambda: get_system_db_conn(), "SELECT USER_ID, KEYWORD, SEARCH_TIME FROM SEARCH_HISTORY ORDER BY SEARCH_TIME DESC LIMIT 10", [])
-    except:
+        
+        mode = getattr(Config, 'DATA_DB_MODE', 'ORACLE')
+        if mode == 'SQLITE':
+            hist_sql = "SELECT USER_ID, KEYWORD, CREATED_AT FROM SEARCH_HISTORY ORDER BY CREATED_AT DESC LIMIT 10"
+        else:
+            hist_sql = "SELECT USER_ID, KEYWORD, CREATED_AT FROM SEARCH_HISTORY ORDER BY CREATED_AT DESC FETCH FIRST 10 ROWS ONLY"
+            
+        recent_searches = execute_query(lambda: get_system_db_conn(), hist_sql, [])
+    except Exception as e:
+        current_app.logger.error(f"Health check stats error: {e}")
         idx_count = 0
         recent_searches = []
         
     last_sync = '未知'
-    db_path = getattr(Config, 'SYSTEM_DB_URI', 'local_system.db')
-    if os.path.exists(db_path):
-        last_sync = datetime.fromtimestamp(os.path.getmtime(db_path)).strftime('%Y-%m-%d %H:%M:%S')
+    # 這裡假設 SQLite 資料庫路徑，若為 Oracle 則顯示資料庫模式
+    if getattr(Config, 'DATA_DB_MODE', 'ORACLE') == 'SQLITE':
+        db_path = getattr(Config, 'SYSTEM_DB_URI', 'local_system.db')
+        if os.path.exists(db_path):
+            last_sync = datetime.fromtimestamp(os.path.getmtime(db_path)).strftime('%Y-%m-%d %H:%M:%S')
+    else:
+        last_sync = 'Oracle 雲端同步模式'
+
 
     return render_template('admin/health.html', data_db_status=data_db_status, idx_count=idx_count, recent_searches=recent_searches, last_sync=last_sync)

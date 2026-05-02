@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="search-container">
-    <form action="{{ url_for('search.do_search') }}" method="GET">
+    <form action="{{ url_for('search.do_search') }}" method="GET" class="search-form">
         <div style="display: flex; gap: 10px; margin-bottom: 10px;">
             <input type="text" name="q" id="search-input-unified" class="search-input" value="{{ q }}" placeholder="請輸入關鍵字..." style="flex-grow: 1;" autocomplete="off" list="suggestion-list-unified">
             <datalist id="suggestion-list-unified"></datalist>
@@ -42,7 +42,14 @@
             共找到 <strong>{{ total_items }}</strong> 筆資料
         </p>
     </div>
-    <div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+        <form action="{{ url_for('search.save_search') }}" method="POST" style="display: inline;" data-no-overlay="true">
+            {# 將目前 URL 的所有 GET 參數轉為隱藏欄位，以便 POST 儲存 #}
+            {% for key, value in request.args.items() %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+            {% endfor %}
+            <button type="submit" class="btn btn-sm" style="background-color: #f59e0b; color: white;"><i class="bi bi-star"></i> 儲存此查詢</button>
+        </form>
         <a href="{{ url_for('search.export_data', q=q, format='excel') }}" class="btn btn-sm" style="background-color: #10b981; color: white;">匯出 Excel</a>
         <a href="{{ url_for('search.export_data', q=q, format='csv') }}" class="btn btn-sm" style="background-color: #0ea5e9; color: white;">匯出 CSV</a>
         <a href="{{ url_for('search.export_data', q=q, format='txt') }}" class="btn btn-sm" style="background-color: #64748b; color: white;">匯出 TXT</a>
@@ -60,7 +67,6 @@
                 <span class="card-type" style="margin-right: 10px;">{{ item.DATA_TYPE }}</span>
                 <span style="font-size: 0.85rem; color: #64748b;"><i class="bi bi-upc-scan"></i> {{ item.SYS_NO }}</span>
             </div>
-            <span style="font-size: 0.8rem; color: #94a3b8; background: #f1f5f9; padding: 2px 8px; border-radius: 10px;">順位 {{ item.TYPE_SORT_ORDER }}</span>
         </div>
         
         <h4 style="margin-bottom: 0.5rem; font-size: 1.25rem;">

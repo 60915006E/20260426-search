@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}我的書房 – 機構典藏系統{% endblock %}
+{% block content %}
+
+<div style="max-width: 900px; margin: 0 auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2 style="color: var(--primary-color); margin: 0;">
+            <i class="bi bi-journal-bookmark-fill"></i> 我的書房
+        </h2>
+        <span style="font-size: 0.9rem; color: #64748b;">
+            收藏數量：<strong>{{ bookmarks|length }}</strong> / {{ max_count }} 筆
+        </span>
+    </div>
+
+    {% if bookmarks %}
+    <div style="background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); overflow: hidden;">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0;">
+                    <th style="padding: 1rem; text-align: left; color: #475569;">類型</th>
+                    <th style="padding: 1rem; text-align: left; color: #475569;">標題 / 系統號</th>
+                    <th style="padding: 1rem; text-align: left; color: #475569;">收藏時間</th>
+                    <th style="padding: 1rem; text-align: center; color: #475569;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bm in bookmarks %}
+                <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+                    <td style="padding: 1rem;">
+                        <span class="card-type">{{ bm.data_type }}</span>
+                    </td>
+                    <td style="padding: 1rem;">
+                        <a href="{{ url_for('search.get_detail', token=bm.sys_no | sign_doc) }}" style="text-decoration: none; color: var(--primary-color); font-weight: 600;">
+                            {{ bm.title }}
+                        </a>
+                        <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 4px;">{{ bm.sys_no }}</div>
+                    </td>
+                    <td style="padding: 1rem; font-size: 0.85rem; color: #64748b;">
+                        {{ bm.added_at }}
+                    </td>
+                    <td style="padding: 1rem; text-align: center;">
+                        <form action="{{ url_for('search.remove_bookmark', sys_no=bm.sys_no) }}" method="POST" onsubmit="return confirm('確定要從書房移除此項目嗎？');">
+                            <button type="submit" class="btn btn-sm" style="background-color: #fee2e2; color: #dc2626; border: 1px solid #fecaca;">移除</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 5rem; background: white; border-radius: 12px; border: 2px dashed #e2e8f0;">
+        <i class="bi bi-bookmark-x" style="font-size: 3rem; color: #cbd5e1;"></i>
+        <h3 style="color: #64748b; margin-top: 1rem;">您的書房目前空空如也</h3>
+        <p style="color: #94a3b8;">在瀏覽資料時，點擊「加入書房」按鈕即可收藏感興趣的內容。</p>
+        <a href="/" class="btn" style="margin-top: 1.5rem; text-decoration: none; background: var(--primary-color); color: white;">前往探索</a>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
