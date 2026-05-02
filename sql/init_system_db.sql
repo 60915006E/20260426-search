@@ -1,0 +1,48 @@
+-- sql/init_system_db.sql
+-- 本腳本提供 `SYSTEM_DB` 在強化資安後的初始化 DDL，建立會話管理與安全防護所需的表格。
+
+-- 1. 系統使用者資料表 (負責認證與授權)
+CREATE TABLE TBL_USERS (
+    USER_ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    USERNAME VARCHAR2(100) NOT NULL UNIQUE,
+    PASSWORD_HASH VARCHAR2(255) NOT NULL, -- 必須透過 werkzeug.security 保存雜湊，嚴禁明文
+    ROLE VARCHAR2(50) DEFAULT 'USER', -- 權限分級 (ADMIN / USER 等)
+    CREATED_AT DATE DEFAULT SYSDATE
+);
+
+-- (維運提示) 部署後請透過後端產出 pbkdf2:sha256 雜湊值安全寫入預設的管理員帳號，否則系統無人可登入。
+
+-- 2. 全系統稽核日誌 (Audit Log - 防滲透與內部控管命脈)
+CREATE TABLE AUDIT_LOG (
+    LOG_ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ACTION_TYPE VARCHAR2(50) NOT NULL, -- 行為分類，例如: Login, Search, View, Download, Export, Admin
+    USER_ID NUMBER,
+    IP_ADDRESS VARCHAR2(100),
+    TARGET_ID VARCHAR2(500),         -- 關聯的操作目標 (例如 SYS_NO)
+    DETAILS CLOB,                    -- 額外參數或結果的 JSON (例如搜尋了甚麼字眼、變更了哪項設定)
+    LOG_TIME DATE DEFAULT SYSDATE
+);
+
+-- 3. 後台動態欄位設定表 (Field Config - 防止前端任意索取欄位)
+CREATE TABLE TBL_FIELD_CONFIG (
+    CONFIG_ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    DATA_TYPE VARCHAR2(50) NOT NULL, -- 資料類型 (技術報告, 史政, 逸光報, 照片)
+    FIELD_NAME VARCHAR2(100) NOT NULL, -- 資料庫底層撈取的欄位名
+    FIELD_LABEL VARCHAR2(100) NOT NULL, -- 顯示在使用者介面的名稱
+    SHOW_IN_LIST CHAR(1) DEFAULT 'Y' CHECK (SHOW_IN_LIST IN ('Y', 'N')),
+    SHOW_IN_DETAIL CHAR(1) DEFAULT 'Y' CHECK (SHOW_IN_DETAIL IN ('Y', 'N')),
+    SORT_ORDER NUMBER DEFAULT 0,
+    CONSTRAINT UQ_CONFIG UNIQUE (DATA_TYPE, FIELD_NAME)
+);
+
+-- 預設插入一些核心欄位展示範例，可交由後台操作
+INSERT INTO TBL_FIELD_CONFIG (DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('技術報告', 'OVC_YEAR', '年度', 'Y', 'Y', 1);
+
+INSERT INTO TBL_FIELD_CONFIG (DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('技術報告', 'OVC_SECRET_LV_CDE', '機密等級', 'Y', 'Y', 2);
+
+INSERT INTO TBL_FIELD_CONFIG (DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('史政照片', 'OVN_TO_PLACE', '發生地點', 'Y', 'Y', 1);
+
+COMMIT;

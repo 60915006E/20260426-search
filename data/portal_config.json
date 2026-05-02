@@ -10,10 +10,10 @@
     "OVN_RP_MAIN_AUTHOR",
     "OVN_SUMMARY",
     "OVC_YEAR",
-    "OVC_SECERT_LV_CDE",
-    "OVC_SECERT_LV_NAME",
-    "OVC_SECERT_ATTRIBUTE",
-    "OVC_TRADE_SECERT_NAME",
+    "OVC_SECRET_LV_CDE",
+    "OVC_SECRET_LV_NAME",
+    "OVC_SECRET_ATTRIBUTE",
+    "OVC_TRADE_SECRET_NAME",
     "OVC_PROMOTE_CSI_NAME",
     "OVC_TRAIN_NAME",
     "OVN_DESCRIPTION",
@@ -35,7 +35,7 @@
     {
       "content": "企業零信任架構轉型中。",
       "id": 1,
-      "title": "聯合檢索系統改版上線"
+      "title": "關鍵字查詢系統改版上線"
     },
     {
       "content": "測試最新消息測試最新消息測試最新消息測試最新消息測試最新消息",

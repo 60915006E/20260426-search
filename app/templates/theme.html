@@ -72,7 +72,7 @@
                         <small class="text-muted">
                             <i class="bi bi-upc-scan"></i> {{ item.SYS_NO }} |
                             <i class="bi bi-calendar3"></i> {{ item.PUBLISH_DATE }} |
-                            {{ portal_config.get('custom_field_names', {}).get('OVC_SECERT_LV_CDE') or '機密等級' }}: <span class="badge {% if item.SECERT_LV_CDE == '一般' %}bg-success{% else %}bg-danger{% endif %}">{{ item.SECERT_LV_CDE }}</span>
+                            {{ portal_config.get('custom_field_names', {}).get('OVC_SECRET_LV_CDE') or '機密等級' }}: <span class="badge {% if item.SECRET_LV_CDE == '一般' %}bg-success{% else %}bg-danger{% endif %}">{{ item.SECRET_LV_CDE }}</span>
                         </small>
                     </div>
                 </div>

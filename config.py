@@ -32,7 +32,7 @@ class Config:
     if os.environ.get('DATA_DB_MODE', 'SQLITE') == 'SQLITE':
         DATA_DB_SCHEMA = ''
     else:
-        DATA_DB_SCHEMA = os.environ.get('DATA_DB_SCHEMA', 'SARCHOWNER.')
+        DATA_DB_SCHEMA = os.environ.get('DATA_DB_SCHEMA', 'IRLIB.')
     
     # 專案相對路徑設定
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))

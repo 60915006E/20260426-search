@@ -70,7 +70,7 @@ def init_data_db():
         PUBLISH_YEAR TEXT,
         KEYWORDS TEXT,
         OVC_PUBLIC_TYPE_CDE TEXT,
-        OVC_SECERT_LV_CDE TEXT,
+        OVC_SECRET_LV_CDE TEXT,
         DOC_TYPE TEXT
     )
     ''')
@@ -83,7 +83,7 @@ def init_data_db():
     
     cursor.executemany('''
     INSERT OR IGNORE INTO DATA_DB_DOCUMENTS 
-    (DOC_ID, DOC_TITLE, DOC_AUTHOR, PUBLISH_YEAR, KEYWORDS, OVC_PUBLIC_TYPE_CDE, OVC_SECERT_LV_CDE, DOC_TYPE) 
+    (DOC_ID, DOC_TITLE, DOC_AUTHOR, PUBLISH_YEAR, KEYWORDS, OVC_PUBLIC_TYPE_CDE, OVC_SECRET_LV_CDE, DOC_TYPE) 
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ''', records)
     

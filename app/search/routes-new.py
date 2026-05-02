@@ -14,7 +14,7 @@ def index():
         
         # 首頁展示最新 10 筆 GLOBAL_SEARCH_INDEX 快取
         newest_sql = """
-            SELECT TITLE, SUMMARY, DATA_TYPE, SYS_NO, UNIQUE_ID, SECERT_LV_CDE
+            SELECT TITLE, SUMMARY, DATA_TYPE, SYS_NO, UNIQUE_ID, SECRET_LV_CDE
             FROM GLOBAL_SEARCH_INDEX 
             ORDER BY PUBLISH_DATE DESC NULLS LAST 
             FETCH FIRST 10 ROWS ONLY
@@ -69,7 +69,7 @@ def do_search():
         total_pages = (total_items + items_per_page - 1) // items_per_page
         
         search_sql = f"""
-            SELECT UNIQUE_ID, DATA_TYPE, TYPE_SORT_ORDER, TITLE, SUMMARY, AUTHOR, PUBLISH_DATE, YEAR, DEPT_NAME, SECERT_LV_CDE, SYS_NO, EXACT_DATA_JSON
+            SELECT UNIQUE_ID, DATA_TYPE, TYPE_SORT_ORDER, TITLE, SUMMARY, AUTHOR, PUBLISH_DATE, YEAR, DEPT_NAME, SECRET_LV_CDE, SYS_NO, EXACT_DATA_JSON
             FROM GLOBAL_SEARCH_INDEX 
             WHERE {where_clause}
             ORDER BY TYPE_SORT_ORDER ASC, SYS_NO DESC 
@@ -92,7 +92,7 @@ def do_search():
             page_range=page_range
         )
     except Exception as e:
-        current_app.logger.error(f"聯合檢索失敗: {str(e)}")
+        current_app.logger.error(f"關鍵字查詢失敗: {str(e)}")
         log_audit('Error', session.get('user_id'), request.remote_addr, q, f"檢索異常: {str(e)}")
         return "系統發生錯誤，無法執行搜尋", 500
 
@@ -136,14 +136,14 @@ def theme_view(theme_id):
         bind_clause = ",".join(bind_vars)
         params = sys_nos + ["Y"]  # OVC_PUBLIC_TYPE_CDE = 'Y'
         
-        prefix = current_app.config.get('DATA_DB_SCHEMA', 'SARCHOWNER.')
+        prefix = current_app.config.get('DATA_DB_SCHEMA', 'IRLIB.')
         
         # 準備各資料類型的查詢 SQL
         data_tables = {
-            '技術報告': f"SELECT '技術報告' AS DATA_TYPE, OVC_RP_NO AS SYS_NO, OVN_RP_NAME AS TITLE, OVN_SUMMARY AS SUMMARY, OVN_RP_MAIN_AUTHOR_DEPT_NAME AS DEPT_NAME, ODT_PUBLIC_DATE AS PUBLISH_DATE, OVC_SECERT_LV_CDE AS SECERT_LV_CDE FROM {prefix}TBIRLIB_REPORT_MAIN WHERE OVC_RP_NO IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde",
-            '史政': f"SELECT '史政' AS DATA_TYPE, OVC_HS_NO AS SYS_NO, OVN_HS_NAME AS TITLE, OVC_HS_SUMMARY AS SUMMARY, OVN_HA_UNIT_NAME AS DEPT_NAME, ODT_HS_EVENT_DATE AS PUBLISH_DATE, '一般' AS SECERT_LV_CDE FROM {prefix}TRIRLIB_HISTORY_MAIN WHERE OVC_HS_NO IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde",
-            '史政照片': f"SELECT '史政照片' AS DATA_TYPE, OVC_TO_NO AS SYS_NO, OVC_TO_NAME AS TITLE, OVN_TO_SUMMARY AS SUMMARY, OVC_TO_APPLY_DEPT1_NAME || OVC_TO_APPLY_DEPT2_NAME AS DEPT_NAME, ODT_TO_DATE AS PUBLISH_DATE, '一般' AS SECERT_LV_CDE FROM {prefix}TRIRLIB_PHOTO_MAIN WHERE OVC_TO_NO IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde",
-            '逸光報': f"SELECT '逸光報' AS DATA_TYPE, OVC_PAPER_ID AS SYS_NO, OVN_PAPER_NAME AS TITLE, NULL AS SUMMARY, NULL AS DEPT_NAME, NULL AS PUBLISH_DATE, '一般' AS SECERT_LV_CDE FROM {prefix}TRIRLIB_PAPER_MAIN WHERE OVC_PAPER_ID IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde"
+            '技術報告': f"SELECT '技術報告' AS DATA_TYPE, OVC_RP_NO AS SYS_NO, OVN_RP_NAME AS TITLE, OVN_SUMMARY AS SUMMARY, OVN_RP_MAIN_AUTHOR_DEPT_NAME AS DEPT_NAME, ODT_PUBLIC_DATE AS PUBLISH_DATE, OVC_SECRET_LV_CDE AS SECRET_LV_CDE FROM {prefix}VI_IRLIB_REPORT_MAIN WHERE OVC_RP_NO IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde",
+            '史政': f"SELECT '史政' AS DATA_TYPE, OVC_HS_NO AS SYS_NO, OVN_HS_NAME AS TITLE, OVC_HS_SUMMARY AS SUMMARY, OVN_HA_UNIT_NAME AS DEPT_NAME, ODT_HS_EVENT_DATE AS PUBLISH_DATE, '一般' AS SECRET_LV_CDE FROM {prefix}VI_IRLIB_HISTORY_MAIN WHERE OVC_HS_NO IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde",
+            '史政照片': f"SELECT '史政照片' AS DATA_TYPE, OVC_TO_NO AS SYS_NO, OVC_TO_NAME AS TITLE, OVN_TO_SUMMARY AS SUMMARY, OVC_TO_APPLY_DEPT1_NAME || OVC_TO_APPLY_DEPT2_NAME AS DEPT_NAME, ODT_TO_DATE AS PUBLISH_DATE, '一般' AS SECRET_LV_CDE FROM {prefix}VI_IRLIB_PHOTO_MAIN WHERE OVC_TO_NO IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde",
+            '逸光報': f"SELECT '逸光報' AS DATA_TYPE, OVC_PAPER_ID AS SYS_NO, OVN_PAPER_NAME AS TITLE, NULL AS SUMMARY, NULL AS DEPT_NAME, NULL AS PUBLISH_DATE, '一般' AS SECRET_LV_CDE FROM {prefix}VI_IRLIB_PAPER_MAIN WHERE OVC_PAPER_ID IN ({bind_clause}) AND OVC_PUBLIC_TYPE_CDE = :public_cde"
         }
         
         union_queries = []
@@ -202,22 +202,22 @@ def file_download(data_type, sys_no):
             abort(400, "無效的資料類型請求")
 
         log_audit('Download_Attempt', session.get('user_id'), request.remote_addr, sys_no, f"嘗試下載 {data_type}")
-        prefix = current_app.config.get('DATA_DB_SCHEMA', 'SARCHOWNER.')
+        prefix = current_app.config.get('DATA_DB_SCHEMA', 'IRLIB.')
         
         # 嚴守資安鐵律：技術報告必須檢查 「一般」 密等與 「公開」 Y
         if data_type == '技術報告':
             check_sql = f"""
-                SELECT OVC_SECERT_LV_CDE FROM {prefix}TBIRLIB_REPORT_MAIN 
+                SELECT OVC_SECRET_LV_CDE FROM {prefix}VI_IRLIB_REPORT_MAIN 
                 WHERE OVC_RP_NO = :1 AND OVC_PUBLIC_TYPE_CDE = 'Y'
             """
             chk_res = execute_query(get_data_db_conn, check_sql, [sys_no])
             
-            if not chk_res or chk_res[0].get('OVC_SECERT_LV_CDE') != '一般':
+            if not chk_res or chk_res[0].get('OVC_SECRET_LV_CDE') != '一般':
                 log_audit('Download_Blocked', session.get('user_id'), request.remote_addr, sys_no, "阻擋極度機密或未公開屬性檔案之下載")
                 abort(403, "權限不足：非「一般」密等之技術報告或未公開資料禁止下載")
         
         # 尋找檔案指標
-        file_sql = f"SELECT OVC_GUID FROM {prefix}TBIRLIB_FILE WHERE OVC_SYS_NO = :1"
+        file_sql = f"SELECT OVC_GUID FROM {prefix}VI_IRLIB_FILE WHERE OVC_SYS_NO = :1"
         file_res = execute_query(get_data_db_conn, file_sql, [sys_no])
         
         if not file_res:

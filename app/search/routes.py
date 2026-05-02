@@ -51,13 +51,13 @@ def get_footer_stats():
         # 已公開全文
         sql_ft = f"""
             SELECT SUM(cnt) as TOTAL FROM (
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_REPORT_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}TBIRLIB_FILE)
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_REPORT_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}VI_IRLIB_FILE)
                 UNION ALL
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_HISTORY_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}TBIRLIB_FILE)
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_HISTORY_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}VI_IRLIB_FILE)
                 UNION ALL
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_PHOTO_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}TBIRLIB_FILE)
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_PHOTO_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}VI_IRLIB_FILE)
                 UNION ALL
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_PAPER_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}TBIRLIB_FILE)
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_PAPER_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y' AND OVC_RP_NO IN (SELECT OVC_SYS_NO FROM {prefix}VI_IRLIB_FILE)
             )
         """
         res_ft = execute_query(lambda: get_data_db_conn(), sql_ft)
@@ -70,13 +70,13 @@ def get_footer_stats():
         # 書目與摘要
         sql_sum = f"""
             SELECT SUM(cnt) as TOTAL FROM (
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_REPORT_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_REPORT_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
                 UNION ALL
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_HISTORY_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_HISTORY_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
                 UNION ALL
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_PHOTO_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_PHOTO_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
                 UNION ALL
-                SELECT COUNT(1) as cnt FROM {prefix}TBIRLIB_PAPER_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
+                SELECT COUNT(1) as cnt FROM {prefix}VI_IRLIB_PAPER_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'
             )
         """
         res_sum = execute_query(lambda: get_data_db_conn(), sql_sum)
@@ -127,7 +127,7 @@ def index():
         top_keywords = execute_query(lambda: get_system_db_conn(), pop_sql)
         
         newest_sql = """
-            SELECT TITLE, SUMMARY, DATA_TYPE, SYS_NO, UNIQUE_ID, SECERT_LV_CDE, AUTHOR, DEPT_NAME, YEAR
+            SELECT TITLE, SUMMARY, DATA_TYPE, SYS_NO, UNIQUE_ID, SECRET_LV_CDE, AUTHOR, DEPT_NAME, YEAR
             FROM GLOBAL_SEARCH_INDEX 
             ORDER BY PUBLISH_DATE DESC NULLS LAST 
             LIMIT 10
@@ -169,20 +169,20 @@ def browse():
         return execute_query(lambda: get_data_db_conn(), sql)
 
     # 技術報告 stats
-    tech_stats = get_stats('TBIRLIB_REPORT_MAIN', 'OVC_YEAR', 'OVC_HOST_NAME')
-    tech_stats['sec_levels'] = get_single_stats('TBIRLIB_REPORT_MAIN', 'OVC_SECERT_LV_NAME', 'sec_lvl')
+    tech_stats = get_stats('VI_IRLIB_REPORT_MAIN', 'OVC_YEAR', 'OVC_HOST_NAME')
+    tech_stats['sec_levels'] = get_single_stats('VI_IRLIB_REPORT_MAIN', 'OVC_SECRET_LV_NAME', 'sec_lvl')
     
     # 史政 stats
-    history_stats = get_stats('TBIRLIB_HISTORY_MAIN', 'OVC_HS_PULISH_YEAE', 'OVN_HA_BELONG')
-    history_stats['categories'] = get_single_stats('TBIRLIB_HISTORY_MAIN', 'OVC_HS_CAT_NAME', 'cat_name')
+    history_stats = get_stats('VI_IRLIB_HISTORY_MAIN', 'OVC_HS_PULISH_YEAE', 'OVN_HA_BELONG')
+    history_stats['categories'] = get_single_stats('VI_IRLIB_HISTORY_MAIN', 'OVC_HS_CAT_NAME', 'cat_name')
     
     # 史政照片 stats
     photo_year_expr = "substr(ODT_TO_DATE, 1, 4)"
-    photo_stats = get_stats('TBIRLIB_PHOTO_MAIN', photo_year_expr, 'OVC_TO_APPLY_DEPT1_NAME')
+    photo_stats = get_stats('VI_IRLIB_PHOTO_MAIN', photo_year_expr, 'OVC_TO_APPLY_DEPT1_NAME')
     
     # 逸光報 stats
     paper_year_expr = "substr(ODT_PRI_DATE, 1, 4)"
-    paper_stats = get_stats('TBIRLIB_PAPER_MAIN', paper_year_expr)
+    paper_stats = get_stats('VI_IRLIB_PAPER_MAIN', paper_year_expr)
     
     stats = {
         '技術報告': tech_stats,
@@ -307,7 +307,7 @@ def do_search():
             word_cloud=word_cloud,
         )
     except Exception as e:
-        current_app.logger.error(f"聯合檢索失敗: {str(e)}\n{traceback.format_exc()}")
+        current_app.logger.error(f"關鍵字查詢失敗: {str(e)}\n{traceback.format_exc()}")
         log_audit('Error', session.get('user_id'), request.remote_addr, '', f"檢索異常: {str(e)}")
         return "系統發生錯誤，無法執行搜尋", 500
 
@@ -345,7 +345,7 @@ def theme_view(theme_name):
         bind_clause = ", ".join(bind_vars)
         params = sys_nos.copy()
         
-        prefix = current_app.config.get('DATA_DB_SCHEMA', 'SARCHOWNER.')
+        prefix = current_app.config.get('DATA_DB_SCHEMA', 'IRLIB.')
         
         # 添加類別過濾條件（修正：正確將欄位與清單比對，而非固定字串）
         type_filter = ""
@@ -356,7 +356,7 @@ def theme_view(theme_name):
         
         count_sql = f"""
             SELECT COUNT(*) AS TOTAL 
-            FROM {prefix}TBIRLIB_REPORT_MAIN 
+            FROM {prefix}VI_IRLIB_REPORT_MAIN 
             WHERE OVC_RP_NO IN ({bind_clause}){type_filter}
         """
         count_res = execute_query(lambda: get_data_db_conn(), count_sql, params)
@@ -370,9 +370,9 @@ def theme_view(theme_name):
             pagination_clause = f"OFFSET {offset} ROWS FETCH NEXT {items_per_page} ROWS ONLY"
 
         search_sql = f"""
-            SELECT '技術報告' AS DATA_TYPE, OVC_RP_NO AS SYS_NO, OVC_PUBLISH_DATE AS PUBLISH_DATE, OVC_SECERT_LV_CDE AS SECERT_LV_CDE,
+            SELECT '技術報告' AS DATA_TYPE, OVC_RP_NO AS SYS_NO, OVC_PUBLISH_DATE AS PUBLISH_DATE, OVC_SECRET_LV_CDE AS SECRET_LV_CDE,
                    A.*
-            FROM {prefix}TBIRLIB_REPORT_MAIN A
+            FROM {prefix}VI_IRLIB_REPORT_MAIN A
             WHERE OVC_RP_NO IN ({bind_clause}){type_filter}
             ORDER BY OVC_PUBLISH_DATE DESC
             {pagination_clause}
@@ -500,10 +500,10 @@ def get_detail(token):
         
     from config import Config
     from app.search_module import _safe_execute_test_query
-    prefix = getattr(Config, 'DATA_DB_SCHEMA', 'SARCHOWNER.') if hasattr(Config, 'DATA_DB_SCHEMA') else ''
+    prefix = getattr(Config, 'DATA_DB_SCHEMA', 'IRLIB.') if hasattr(Config, 'DATA_DB_SCHEMA') else ''
     sql = f"""
         SELECT *
-        FROM {prefix}TBIRLIB_REPORT_MAIN 
+        FROM {prefix}VI_IRLIB_REPORT_MAIN 
         WHERE OVC_RP_NO = :doc_id 
           AND OVC_PUBLIC_TYPE_CDE = 'Y'
     """
@@ -516,11 +516,11 @@ def get_detail(token):
         
         # 針對技術報告，進一步查詢各子表內容，並以逗號分隔組合
         sub_tables = [
-            ('TBIRLIB_RP_AUTHOR', 'OVN_RP_AUTHOR', 'OVN_RP_AUTHOR'),
-            ('TBIRLIB_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE'),
-            ('TBIRLIB_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE'),
-            ('TBIRLIB_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME'),
-            ('TBIRLIB_RP_KEYWORD', 'OVN_RP_KEYWORD', 'OVN_RP_KEYWORD'),
+            ('VI_IRLIB_RP_AUTHOR', 'OVN_RP_AUTHOR', 'OVN_RP_AUTHOR'),
+            ('VI_IRLIB_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE'),
+            ('VI_IRLIB_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE'),
+            ('VI_IRLIB_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME'),
+            ('VI_IRLIB_RP_KEYWORD', 'OVN_RP_KEYWORD', 'OVN_RP_KEYWORD'),
         ]
         for tbl, field, rec_key in sub_tables:
             sub_sql = f"SELECT {field} FROM {prefix}{tbl} WHERE OVC_RP_NO = :doc_id"
@@ -529,8 +529,8 @@ def get_detail(token):
             if vals:
                 record[rec_key] = ', '.join(vals)
                 
-        # 針對 TBIRLIB_RP_PLAN 處理 (有兩個欄位)
-        plan_sql = f"SELECT OVN_RP_PLAN_NAME, OVC_RP_PLAN_CDE FROM {prefix}TBIRLIB_RP_PLAN WHERE OVC_RP_NO = :doc_id"
+        # 針對 VI_IRLIB_RP_PLAN 處理 (有兩個欄位)
+        plan_sql = f"SELECT OVN_RP_PLAN_NAME, OVC_RP_PLAN_CDE FROM {prefix}VI_IRLIB_RP_PLAN WHERE OVC_RP_NO = :doc_id"
         plan_res = _safe_execute_test_query(plan_sql, {'doc_id': doc_id})
         plan_names = [r['OVN_RP_PLAN_NAME'] for r in plan_res if r.get('OVN_RP_PLAN_NAME')]
         plan_cdes = [r['OVC_RP_PLAN_CDE'] for r in plan_res if r.get('OVC_RP_PLAN_CDE')]
@@ -659,22 +659,22 @@ def file_download(data_type, sys_no):
         log_audit('Download_Attempt', session.get('user_id'), request.remote_addr, sys_no, f"嘗試下載 {data_type}")
         
         # 依規則：DATA_DB 主表檢核，且必須補上 OVC_PUBLIC_TYPE_CDE = 'Y' 作為公開之鐵律
-        prefix = current_app.config.get('DATA_DB_SCHEMA', 'SARCHOWNER.')
+        prefix = current_app.config.get('DATA_DB_SCHEMA', 'IRLIB.')
         
         if data_type == '技術報告':
             check_sql = f"""
-                SELECT OVC_SECERT_LV_CDE FROM {prefix}TBIRLIB_REPORT_MAIN 
+                SELECT OVC_SECRET_LV_CDE FROM {prefix}VI_IRLIB_REPORT_MAIN 
                 WHERE OVC_RP_NO = :1 AND OVC_PUBLIC_TYPE_CDE = 'Y'
             """
             chk_res = execute_query(lambda: get_data_db_conn(), check_sql, [sys_no])
             
             # 若身份為 USER，只能載一般 (ADMIN 亦遵守此鐵律，以防洩密，除非後續擴充設定)
-            if not chk_res or chk_res[0].get('OVC_SECERT_LV_CDE') != '一般':
+            if not chk_res or chk_res[0].get('OVC_SECRET_LV_CDE') != '一般':
                 log_audit('Download_Blocked', session.get('user_id'), request.remote_addr, sys_no, "極度機密或未公開屬性，拒絕下載")
                 abort(403, "權限不足：非「一般」密等之技術報告或未公開資料禁止下載")
         
         # 尋找檔案 ID (OVC_GUID)
-        file_sql = f"SELECT OVC_GUID FROM {prefix}TBIRLIB_FILE WHERE OVC_SYS_NO = :1"
+        file_sql = f"SELECT OVC_GUID FROM {prefix}VI_IRLIB_FILE WHERE OVC_SYS_NO = :1"
         file_res = execute_query(lambda: get_data_db_conn(), file_sql, [sys_no])
         
         if not file_res:
@@ -710,7 +710,7 @@ def export_data():
             params.append(f"%{q}%")
             
         search_sql = f"""
-            SELECT DATA_TYPE, SYS_NO, TITLE, SUMMARY, AUTHOR, PUBLISH_DATE, YEAR, DEPT_NAME, SECERT_LV_CDE
+            SELECT DATA_TYPE, SYS_NO, TITLE, SUMMARY, AUTHOR, PUBLISH_DATE, YEAR, DEPT_NAME, SECRET_LV_CDE
             FROM GLOBAL_SEARCH_INDEX 
             WHERE {where_clause}
             ORDER BY TYPE_SORT_ORDER ASC, SYS_NO DESC 
@@ -724,7 +724,7 @@ def export_data():
         df.rename(columns={
             'DATA_TYPE': '資料類型', 'SYS_NO': '系統識別碼', 'TITLE': '標題',
             'SUMMARY': '摘要', 'AUTHOR': '作者/相關人員', 'PUBLISH_DATE': '發布/發生日期',
-            'YEAR': '年度', 'DEPT_NAME': '單位名稱', 'SECERT_LV_CDE': '機密等級'
+            'YEAR': '年度', 'DEPT_NAME': '單位名稱', 'SECRET_LV_CDE': '機密等級'
         }, inplace=True)
         
         safe_q = "".join([c for c in q if c.isalnum()])

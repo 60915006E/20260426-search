@@ -54,8 +54,8 @@
                             {{ item.SUMMARY if item.SUMMARY else '無提供摘要' }}
                         </div>
                     </div>
-                    <span class="badge {% if item.SECERT_LV_CDE == '一般' %}bg-success{% else %}bg-danger{% endif %} rounded-pill">
-                        {{ item.SECERT_LV_CDE }}
+                    <span class="badge {% if item.SECRET_LV_CDE == '一般' %}bg-success{% else %}bg-danger{% endif %} rounded-pill">
+                        {{ item.SECRET_LV_CDE }}
                     </span>
                 </a>
             {% else %}

@@ -18,7 +18,7 @@ def test():
         print("\n--- DATA_DB TABLES ---")
         cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
         for t in cur.fetchall():
-            if t[0] in ['TBIRLIB_REPORT_MAIN', 'TBIRLIB_FILE']:
+            if t[0] in ['VI_IRLIB_REPORT_MAIN', 'VI_IRLIB_FILE']:
                 print(t[0])
                 cur.execute(f"PRAGMA table_info({t[0]})")
                 print("  ", [c[1] for c in cur.fetchall()])

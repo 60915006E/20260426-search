@@ -16,7 +16,7 @@ class PortalConfigManager:
             "detail_fields": [
                 "OVC_RP_NO", "OVN_RP_NAME", "OVN_SUMMARY", "OVN_RP_AUTHOR_LIST",
                 "OVN_RP_MAIN_AUTHOR", "OVC_YEAR", "OVC_HOST_NAME", "OVC_RP_CSI_NAME",
-                "OVC_SECERT_LV_CDE", "OVC_SECERT_LV_NAME", "OVC_PUBLISH_DATE"
+                "OVC_SECRET_LV_CDE", "OVC_SECRET_LV_NAME", "OVC_PUBLISH_DATE"
             ],
             "theme_list_fields": ["OVC_RP_NO", "OVN_RP_NAME", "OVC_YEAR"],
             "add_book_url": "https://www.test.com.tw",
@@ -61,7 +61,7 @@ class PortalConfigManager:
 # ★ 若新增搜尋欄位，請同步於此處新增對應的顯示說明 ★
 # ==============================================================================
 COLUMN_MAP = {
-    # ── 技術報告 TBIRLIB_REPORT_MAIN ──────────────────────────────
+    # ── 技術報告 VI_IRLIB_REPORT_MAIN ──────────────────────────────
     'OVC_RP_NO':              ('系統唯一編號',       '技術報告 / 史政 / 史政照片 / 逸光報'),
     'OVN_RP_NAME':            ('標題',               '技術報告'),
     'OVN_RP_AUTHOR_LIST':     ('作者清單',           '技術報告'),
@@ -70,10 +70,10 @@ COLUMN_MAP = {
     'OVN_SUMMARY':            ('摘要',               '技術報告'),
     'OVC_HOST_NAME':          ('執行單位',           '技術報告'),
     'OVC_YEAR':               ('計畫年度',           '技術報告'),
-    'OVC_SECERT_LV_CDE':      ('機密等級代碼',       '技術報告'),
-    'OVC_SECERT_LV_NAME':     ('機密等級名稱',       '技術報告'),
-    'OVC_SECERT_ATTRIBUTE':   ('機密屬性',           '技術報告'),
-    'OVC_TRADE_SECERT_NAME':  ('工業機密名稱',       '技術報告'),
+    'OVC_SECRET_LV_CDE':      ('機密等級代碼',       '技術報告'),
+    'OVC_SECRET_LV_NAME':     ('機密等級名稱',       '技術報告'),
+    'OVC_SECRET_ATTRIBUTE':   ('機密屬性',           '技術報告'),
+    'OVC_TRADE_SECRET_NAME':  ('工業機密名稱',       '技術報告'),
     'OVC_PROMOTE_CSI_NAME':   ('推廣計畫名稱',       '技術報告'),
     'OVC_TRAIN_NAME':         ('訓練名稱',           '技術報告'),
     'OVN_DESCRIPTION':        ('技術描述',           '技術報告'),
@@ -91,20 +91,20 @@ COLUMN_MAP = {
     'OVN_RP_KEYWORD':         ('關鍵字',             '技術報告 (子表)'),
     'OVN_RP_PLAN_NAME':       ('計畫名稱',           '技術報告 (子表)'),
     'OVC_RP_PLAN_CDE':        ('計畫代碼',           '技術報告 (子表)'),
-    # ── 史政 TBIRLIB_HISTORY_MAIN ─────────────────────────────────
+    # ── 史政 VI_IRLIB_HISTORY_MAIN ─────────────────────────────────
     'OVN_HS_NAME':            ('史政標題',           '史政'),
     'OVC_HS_SUMMARY':         ('史政摘要',           '史政'),
     'OVN_HA_BELONG':          ('所屬單位',           '史政'),
     'OVC_HS_PULISH_YEAE':     ('出版年度',           '史政'),
     'OVC_GET_YEAR':           ('取得年度',           '史政'),
-    # ── 史政照片 TBIRLIB_PHOTO_MAIN ───────────────────────────────
+    # ── 史政照片 VI_IRLIB_PHOTO_MAIN ───────────────────────────────
     'OVN_TO_NAME':            ('照片標題',           '史政照片'),
     'OVN_TO_PEOPLE':          ('相關人員',           '史政照片'),
     'OVN_TO_SUMMARY':         ('照片摘要',           '史政照片'),
     'OVC_TO_APPLY_DEPT1_NAME':('申請單位1',         '史政照片'),
     'OVC_TO_APPLY_DEPT2_NAME':('申請單位2',         '史政照片'),
     'ODT_TO_DATE':            ('照片日期',           '史政照片'),
-    # ── 逸光報 TBIRLIB_PAPER_MAIN ─────────────────────────────────
+    # ── 逸光報 VI_IRLIB_PAPER_MAIN ─────────────────────────────────
     'OVN_FILE_NAME':          ('逸光報標題',         '逸光報'),
     'OVN_FLD_DESC':           ('內容描述',           '逸光報'),
     'ODT_PRI_DATE':           ('發行日期',           '逸光報'),

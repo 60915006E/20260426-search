@@ -77,7 +77,7 @@ def get_detail(token):
     模擬檔案下載攔截機制
     """
     # 資安防呆鐵律：嚴格攔截機密文件
-    # 若為「技術報告」，必須額外查詢主表確認 OVC_SECERT_LV_CDE = '一般' 始可下載，否則回傳 HTTP 403。
+    # 若為「技術報告」，必須額外查詢主表確認 OVC_SECRET_LV_CDE = '一般' 始可下載，否則回傳 HTTP 403。
     # 這裡同樣必須遵守 OVC_PUBLIC_TYPE_CDE = 'Y'
     from itsdangerous import URLSafeSerializer
     from itsdangerous.exc import BadSignature
@@ -89,11 +89,11 @@ def get_detail(token):
         abort(400, "無效或已損毀的連結。")
 
     from config import Config
-    prefix = getattr(Config, 'DATA_DB_SCHEMA', 'SARCHOWNER.') if hasattr(Config, 'DATA_DB_SCHEMA') else ''
+    prefix = getattr(Config, 'DATA_DB_SCHEMA', 'IRLIB.') if hasattr(Config, 'DATA_DB_SCHEMA') else ''
     
     sql = f"""
         SELECT *
-        FROM {prefix}TBIRLIB_REPORT_MAIN 
+        FROM {prefix}VI_IRLIB_REPORT_MAIN 
         WHERE OVC_RP_NO = :doc_id 
 
           AND OVC_PUBLIC_TYPE_CDE = 'Y'
@@ -109,11 +109,11 @@ def get_detail(token):
         
         # 針對技術報告，進一步查詢各子表內容，並以逗號分隔組合
         sub_tables = [
-            ('TBIRLIB_RP_AUTHOR', 'OVN_RP_AUTHOR', 'OVN_RP_AUTHOR'),
-            ('TBIRLIB_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE'),
-            ('TBIRLIB_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE'),
-            ('TBIRLIB_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME'),
-            ('TBIRLIB_RP_KEYWORD', 'OVN_RP_KEYWORD', 'OVN_RP_KEYWORD'),
+            ('VI_IRLIB_RP_AUTHOR', 'OVN_RP_AUTHOR', 'OVN_RP_AUTHOR'),
+            ('VI_IRLIB_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE', 'OVC_RP_LIB_TITLE'),
+            ('VI_IRLIB_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE', 'OVC_RP_OTHER_TITLE'),
+            ('VI_IRLIB_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME', 'OVN_RP_OTHER_NAME'),
+            ('VI_IRLIB_RP_KEYWORD', 'OVN_RP_KEYWORD', 'OVN_RP_KEYWORD'),
         ]
         for tbl, field, rec_key in sub_tables:
             sub_sql = f"SELECT {field} FROM {prefix}{tbl} WHERE OVC_RP_NO = :doc_id"
@@ -122,8 +122,8 @@ def get_detail(token):
             if vals:
                 record[rec_key] = ', '.join(vals)
                 
-        # 針對 TBIRLIB_RP_PLAN 處理 (有兩個欄位)
-        plan_sql = f"SELECT OVN_RP_PLAN_NAME, OVC_RP_PLAN_CDE FROM {prefix}TBIRLIB_RP_PLAN WHERE OVC_RP_NO = :doc_id"
+        # 針對 VI_IRLIB_RP_PLAN 處理 (有兩個欄位)
+        plan_sql = f"SELECT OVN_RP_PLAN_NAME, OVC_RP_PLAN_CDE FROM {prefix}VI_IRLIB_RP_PLAN WHERE OVC_RP_NO = :doc_id"
         plan_res = _safe_execute_test_query(plan_sql, {'doc_id': doc_id})
         plan_names = [r['OVN_RP_PLAN_NAME'] for r in plan_res if r.get('OVN_RP_PLAN_NAME')]
         plan_cdes = [r['OVC_RP_PLAN_CDE'] for r in plan_res if r.get('OVC_RP_PLAN_CDE')]
@@ -142,11 +142,11 @@ def api_download(doc_id):
     此為模擬下載 API，示範強制檔案下載攔截機制。
     """
     from config import Config
-    prefix = getattr(Config, 'DATA_DB_SCHEMA', 'SARCHOWNER.') if hasattr(Config, 'DATA_DB_SCHEMA') else ''
+    prefix = getattr(Config, 'DATA_DB_SCHEMA', 'IRLIB.') if hasattr(Config, 'DATA_DB_SCHEMA') else ''
     
     sql = f"""
-        SELECT '技術報告' AS DOC_TYPE, OVC_SECERT_LV_CDE, OVC_PUBLIC_TYPE_CDE 
-        FROM {prefix}TBIRLIB_REPORT_MAIN 
+        SELECT '技術報告' AS DOC_TYPE, OVC_SECRET_LV_CDE, OVC_PUBLIC_TYPE_CDE 
+        FROM {prefix}VI_IRLIB_REPORT_MAIN 
         WHERE OVC_RP_NO = :doc_id 
           AND OVC_PUBLIC_TYPE_CDE = 'Y'
     """
@@ -158,7 +158,7 @@ def api_download(doc_id):
         record = records[0]
         
         # 關鍵攔截邏輯：是否為技術報告且非屬一般機密
-        if record.get('DOC_TYPE') == '技術報告' and record.get('OVC_SECERT_LV_CDE') != '一般':
+        if record.get('DOC_TYPE') == '技術報告' and record.get('OVC_SECRET_LV_CDE') != '一般':
             abort(403, description="無權限下載此機敏等級之技術報告。")
             
         # 若無上述阻擋，則同意下載

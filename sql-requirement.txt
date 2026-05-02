@@ -1,0 +1,53 @@
+### 專案 SQL 指令說明清單 ###
+
+本文件匯總了「機構典藏系統」專案內所有的 SQL 語法，列出其作用、傳入變數以及使用在哪個檔案中。遵循安全系統規則，所有直接針對 DATA_DB 的檢索均已加入 `OVC_PUBLIC_TYPE_CDE = 'Y'` 做為過濾鐵律。
+
+#### 1. 全域搜尋功能 (Global Search)
+- **檔案來源**: `app/search/routes.py` (首頁、全文搜尋、匯出 Excel)
+- **連線庫**: SYSTEM_DB (快取資料庫)
+- **SQL 語法 (以變數拼接防呆)**:
+  - 取出首頁最新 10 筆: `SELECT TITLE, SUMMARY, DATA_TYPE, SYS_NO, UNIQUE_ID, SECRET_LV_CDE FROM GLOBAL_SEARCH_INDEX ORDER BY PUBLISH_DATE DESC NULLS LAST FETCH FIRST 10 ROWS ONLY`
+  - 總數計算: `SELECT COUNT(*) AS TOTAL FROM GLOBAL_SEARCH_INDEX WHERE SEARCH_TEXT LIKE :1`
+  - 分頁檢索: `SELECT UNIQUE_ID, DATA_TYPE, TYPE_SORT_ORDER, TITLE... FROM GLOBAL_SEARCH_INDEX WHERE SEARCH_TEXT LIKE :1 ORDER BY TYPE_SORT_ORDER ASC, SYS_NO DESC OFFSET {offset} ROWS FETCH NEXT {items_per_page} ROWS ONLY`
+- **語法說明**: 用於從 `GLOBAL_SEARCH_INDEX` 讀取快取好的檢索資料與計算總筆數。
+- **參數範圍**: 傳入參數為 `:1` (即查詢關鍵字，前後經程式碼補上 `%` 用於 LIKE 模糊搜尋)；若無關鍵字則為全表檢索。
+
+#### 2. 熱門歷史搜尋關鍵字 (Search History)
+- **檔案來源**: `app/search/routes.py` (`@bp.route('/')` 及 `@bp.route('/search')`)
+- **連線庫**: SYSTEM_DB
+- **SQL 語法**:
+  - 寫入關鍵字: `INSERT INTO SEARCH_HISTORY (KEYWORD) VALUES (:1)`
+  - 提取最熱門: `SELECT KEYWORD FROM SEARCH_HISTORY GROUP BY KEYWORD ORDER BY COUNT(*) DESC FETCH FIRST 5 ROWS ONLY`
+- **語法說明**: `INSERT` 段落用來記錄使用者的每一筆搜尋字眼。`SELECT` 段落用來加總相同的關鍵字並選取前 5 筆作為首頁的熱門標籤。
+- **參數範圍**: `INSERT` 接收參數 `:1` (原始檢索字串)。
+
+#### 3. 主題館動態分頁清單 (Theme View Database Pagination)
+- **檔案來源**: `app/search/routes.py` (`@bp.route('/theme/<theme_name>')`)
+- **連線庫**: DATA_DB (主系統原始資料庫)
+- **SQL 語法**:
+  - 總筆數: `SELECT COUNT(*) AS TOTAL FROM <PREFIX>VI_IRLIB_REPORT_MAIN WHERE OVC_RP_NO IN (:1, :2...) AND OVC_PUBLIC_TYPE_CDE = :n`
+  - 分頁提取: `SELECT '技術報告' AS DATA_TYPE, OVC_RP_NO AS SYS_NO, OVC_RP_NAME AS TITLE... FROM <PREFIX>VI_IRLIB_REPORT_MAIN WHERE OVC_RP_NO IN (:1, :2...) AND OVC_PUBLIC_TYPE_CDE = :n ORDER BY OVC_PUBLISH_DATE DESC NULLS LAST OFFSET {offset} ROWS FETCH NEXT {items_per_page} ROWS ONLY`
+- **語法說明**: 從 JSON 主題館設定中讀取到的系統號陣列 (`sys_nos`) 來作為檢索標的，從原庫獲取最新資訊。
+- **參數範圍**: `:1` 至 `:n-1` (對應在清單中的系統號)，最後一個參數為固定的 `Y` 以確保過濾公開報告。
+
+#### 4. 實體檔案下載白名單與防護 (File Download Verification)
+- **檔案來源**: `app/search/routes.py` (`@bp.route('/download/<data_type>/<sys_no>')`)
+- **連線庫**: DATA_DB
+- **SQL 語法**:
+  - 機密檢核: `SELECT OVC_SECRET_LV_CDE FROM <PREFIX>VI_IRLIB_REPORT_MAIN WHERE OVC_RP_NO = :1 AND OVC_PUBLIC_TYPE_CDE = 'Y'`
+  - 找尋實體: `SELECT OVC_GUID FROM <PREFIX>VI_IRLIB_FILE WHERE OVC_SYS_NO = :1`
+- **語法說明**: 第一段確認要下載的資料是否為「技術報告」且狀態為「公開」與「一般屬性」才能放行。第二段取出實體檔在系統中的關聯 GUID，用該 GUID 轉換下載流。
+- **參數範圍**: 兩個語句的參數均為 `:1` (使用者點擊的目標 `sys_no`)。
+
+#### 5. 背景排程索引全自動同步 (Background Data Synchronization)
+- **檔案來源**: `sync_index.py` (實體腳本檔案)
+- **連線庫**: 從 DATA_DB 提取 寫入至 SYSTEM_DB
+- **SQL 語法**:
+  1. 技術報告: `SELECT ... FROM VI_IRLIB_REPORT_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'`
+  2. 史政資料: `SELECT ... FROM VI_IRLIB_HISTORY_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'`
+  3. 逸光報: `SELECT ... FROM VI_IRLIB_PAPER_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'`
+  4. 史政照片: `SELECT ... FROM VI_IRLIB_PHOTO_MAIN WHERE OVC_PUBLIC_TYPE_CDE = 'Y'`
+  5. `TRUNCATE TABLE GLOBAL_SEARCH_INDEX` (將 SYSTEM_DB 快取清空)
+  6. `INSERT INTO GLOBAL_SEARCH_INDEX (UNIQUE_ID, TYPE_SORT_ORDER, DATA_TYPE, SYS_NO, TITLE, SUMMARY, AUTHOR, PUBLISH_DATE, YEAR, DEPT_NAME, SECRET_LV_CDE, SEARCH_TEXT, EXACT_DATA_JSON) VALUES (:1, :2, :3, :4, :5, :6, :7, :8, :9, :10, :11, :12, :13)`
+- **語法說明**: 將複雜的關聯表 (`LISTAGG` 串接標題與關鍵字) 與四大主表，篩選出公開檔案後，壓平並存為 `JSON` `EXACT_DATA_JSON` 與 `SEARCH_TEXT` 方便前端使用。清空快取表後透過 Bulk Insert (executemany) 全新寫入。
+- **參數範圍**: 批量寫入的變數 `:1` 至 `:13` 分別代表一筆資料的各固定欄位值。

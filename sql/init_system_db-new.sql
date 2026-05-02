@@ -1,0 +1,82 @@
+-- SYSTEM_DB 完整版全域初始化 SQL 腳本
+-- 建立以提供「認證」、「後台欄位動態控制」、「主題館快取」以及「全域檢索最佳化」功能。
+
+-- ==========================================================
+-- 1. 使用者管理與身分認證表
+-- ==========================================================
+CREATE TABLE USERS (
+    USER_ID VARCHAR2(50) PRIMARY KEY,
+    USERNAME VARCHAR2(100) NOT NULL UNIQUE,
+    PASSWORD_HASH VARCHAR2(255) NOT NULL,
+    ROLE VARCHAR2(20) DEFAULT 'USER'
+);
+
+-- 預設建立管理員 (密碼預設: 1234，這裡放置 Werkzeug 的 pbkdf2 hash)
+INSERT INTO USERS (USER_ID, USERNAME, PASSWORD_HASH, ROLE) 
+VALUES (
+    'U001', 
+    'admin', 
+    'scrypt:32768:8:1$YXYj2c02mG9GqH8O$ab2a16d5668e1dc4a919cd11add448651a1419cff781de6d5fe06038374a5db21d428574167e4125b2ebda4162ce24e2be5ecce8751512dbff5e1654a93eed64', 
+    'ADMIN'
+);
+
+-- ==========================================================
+-- 2. 動態欄位白名單控制表
+-- ==========================================================
+CREATE TABLE DISPLAY_CONFIG (
+    CONFIG_ID VARCHAR2(50) PRIMARY KEY,
+    DATA_TYPE VARCHAR2(50) NOT NULL,
+    FIELD_NAME VARCHAR2(50) NOT NULL,
+    FIELD_LABEL VARCHAR2(100) NOT NULL,
+    SHOW_IN_LIST CHAR(1) DEFAULT 'N',
+    SHOW_IN_DETAIL CHAR(1) DEFAULT 'N',
+    SORT_ORDER NUMBER
+);
+
+-- 初始化預設欄位 (技術報告、史政、逸光報、史政照片)
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('1', '技術報告', 'SYS_NO', '系統識別碼', 'Y', 'Y', 1);
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('2', '技術報告', 'TITLE', '標題', 'Y', 'Y', 2);
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('3', '技術報告', 'AUTHOR', '作者', 'Y', 'Y', 3);
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('4', '技術報告', 'PUBLISH_DATE', '發布日期', 'Y', 'Y', 4);
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('5', '史政', 'SYS_NO', '系統識別碼', 'Y', 'Y', 1);
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('6', '史政', 'TITLE', '標題', 'Y', 'Y', 2);
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('7', '史政照片', 'SYS_NO', '系統識別碼', 'Y', 'Y', 1);
+INSERT INTO DISPLAY_CONFIG (CONFIG_ID, DATA_TYPE, FIELD_NAME, FIELD_LABEL, SHOW_IN_LIST, SHOW_IN_DETAIL, SORT_ORDER)
+VALUES ('8', '逸光報', 'SYS_NO', '系統識別碼', 'Y', 'Y', 1);
+
+-- ==========================================================
+-- 3. 主題館設定表
+-- ==========================================================
+CREATE TABLE THEME_PAVILION (
+    THEME_ID VARCHAR2(50) PRIMARY KEY,
+    THEME_NAME VARCHAR2(200) NOT NULL,
+    ID_LIST CLOB -- 儲存以逗號或斷行分隔之 SYS_NO 集合
+);
+
+-- ==========================================================
+-- 4. 全域搜尋快取索引表 (GLOBAL_SEARCH_INDEX)
+-- ==========================================================
+CREATE TABLE GLOBAL_SEARCH_INDEX (
+    UNIQUE_ID VARCHAR2(100) PRIMARY KEY,
+    TYPE_SORT_ORDER NUMBER,
+    DATA_TYPE VARCHAR2(50),
+    SYS_NO VARCHAR2(50),
+    TITLE VARCHAR2(300),
+    SUMMARY CLOB,
+    AUTHOR CLOB,
+    PUBLISH_DATE DATE,
+    YEAR VARCHAR2(20),
+    DEPT_NAME VARCHAR2(200),
+    SECRET_LV_CDE VARCHAR2(50),
+    SEARCH_TEXT CLOB,
+    EXACT_DATA_JSON CLOB
+);
+
+COMMIT;

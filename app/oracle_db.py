@@ -30,7 +30,7 @@ ORACLE_DSN = "127.0.0.1:1521/XEPDB1"
 # ==============================================================================
 TABLE_SEARCH_FIELDS = {
     '技術報告': {
-        'main_table': 'TBIRLIB_REPORT_MAIN',
+        'main_table': 'VI_IRLIB_REPORT_MAIN',
         'fields': [
             'OVN_RP_NAME',               # 標題
             'OVN_RP_AUTHOR_LIST',         # 作者清單
@@ -40,9 +40,9 @@ TABLE_SEARCH_FIELDS = {
             'OVN_SUMMARY',                # 摘要
             'OVC_HOST_NAME',              # 執行單位
             'OVC_YEAR',                   # 年度
-            'OVC_SECERT_LV_NAME',         # 機密等級名稱
-            'OVC_SECERT_ATTRIBUTE',       # 機密屬性
-            'OVC_TRADE_SECERT_NAME',      # 工業機密名稱
+            'OVC_SECRET_LV_NAME',         # 機密等級名稱
+            'OVC_SECRET_ATTRIBUTE',       # 機密屬性
+            'OVC_TRADE_SECRET_NAME',      # 工業機密名稱
             'OVC_PROMOTE_CSI_NAME',       # 推廣計畫
             'OVC_TRAIN_NAME',             # 訓練名稱
             'OVN_DESCRIPTION',            # 技術描述
@@ -50,12 +50,12 @@ TABLE_SEARCH_FIELDS = {
         ],
         # 一對多子表：以 EXISTS 子查詢比對
         'sub_queries': [
-            {'table': 'TBIRLIB_RP_LIB_TITLE',   'field': 'OVC_RP_LIB_TITLE'},     # 圖書館標題
-            {'table': 'TBIRLIB_RP_OTHER_TITLE',  'field': 'OVC_RP_OTHER_TITLE'},    # 其他標題
-            {'table': 'TBIRLIB_RP_OTHER_NAME',   'field': 'OVN_RP_OTHER_NAME'},     # 其他名稱
-            {'table': 'TBIRLIB_RP_KEYWORD',      'field': 'OVN_RP_KEYWORD'},        # 關鍵字
-            {'table': 'TBIRLIB_RP_PLAN',         'field': 'OVN_RP_PLAN_NAME'},      # 計畫名稱
-            {'table': 'TBIRLIB_RP_PLAN',         'field': 'OVC_RP_PLAN_CDE'},       # 計畫代碼
+            {'table': 'VI_IRLIB_RP_LIB_TITLE',   'field': 'OVC_RP_LIB_TITLE'},     # 圖書館標題
+            {'table': 'VI_IRLIB_RP_OTHER_TITLE',  'field': 'OVC_RP_OTHER_TITLE'},    # 其他標題
+            {'table': 'VI_IRLIB_RP_OTHER_NAME',   'field': 'OVN_RP_OTHER_NAME'},     # 其他名稱
+            {'table': 'VI_IRLIB_RP_KEYWORD',      'field': 'OVN_RP_KEYWORD'},        # 關鍵字
+            {'table': 'VI_IRLIB_RP_PLAN',         'field': 'OVN_RP_PLAN_NAME'},      # 計畫名稱
+            {'table': 'VI_IRLIB_RP_PLAN',         'field': 'OVC_RP_PLAN_CDE'},       # 計畫代碼
         ],
         # UNION ALL 時輸出的統一欄位對應 (統一別名)
         'select_cols': {
@@ -65,12 +65,12 @@ TABLE_SEARCH_FIELDS = {
             'SUMMARY':      'OVN_SUMMARY',
             'YEAR':         'OVC_YEAR',
             'DEPT_NAME':    'OVC_HOST_NAME',
-            'SECERT_LV':    'OVC_SECERT_LV_CDE',
+            'SECRET_LV':    'OVC_SECRET_LV_CDE',
         },
         'public_field':     'OVC_PUBLIC_TYPE_CDE',   # 公開過濾欄位
     },
     '史政': {
-        'main_table': 'TBIRLIB_HISTORY_MAIN',
+        'main_table': 'VI_IRLIB_HISTORY_MAIN',
         'fields': [
             'OVN_HS_NAME',            # 史政標題
             'OVC_RP_NO',              # 系統號
@@ -87,12 +87,12 @@ TABLE_SEARCH_FIELDS = {
             'SUMMARY':      'OVC_HS_SUMMARY',
             'YEAR':         'OVC_HS_PULISH_YEAE',
             'DEPT_NAME':    'OVN_HA_BELONG',
-            'SECERT_LV':    "''",
+            'SECRET_LV':    "''",
         },
         'public_field':     'OVC_PUBLIC_TYPE_CDE',
     },
     '史政照片': {
-        'main_table': 'TBIRLIB_PHOTO_MAIN',
+        'main_table': 'VI_IRLIB_PHOTO_MAIN',
         'fields': [
             'OVN_TO_NAME',                # 照片標題
             'OVC_RP_NO',                  # 系統號
@@ -110,12 +110,12 @@ TABLE_SEARCH_FIELDS = {
             'SUMMARY':      'OVN_TO_SUMMARY',
             'YEAR':         'ODT_TO_DATE',
             'DEPT_NAME':    'OVC_TO_APPLY_DEPT1_NAME',
-            'SECERT_LV':    "''",
+            'SECRET_LV':    "''",
         },
         'public_field':     'OVC_PUBLIC_TYPE_CDE',
     },
     '逸光報': {
-        'main_table': 'TBIRLIB_PAPER_MAIN',
+        'main_table': 'VI_IRLIB_PAPER_MAIN',
         'fields': [
             'OVN_FILE_NAME',      # 逸光報標題
             'OVC_RP_NO',          # 系統號
@@ -130,7 +130,7 @@ TABLE_SEARCH_FIELDS = {
             'SUMMARY':      'OVN_FLD_DESC',
             'YEAR':         'ODT_PRI_DATE',
             'DEPT_NAME':    "''",
-            'SECERT_LV':    "''",
+            'SECRET_LV':    "''",
         },
         'public_field':     'OVC_PUBLIC_TYPE_CDE',
     },
@@ -187,7 +187,7 @@ ADVANCED_CATEGORY_FIELDS = {
         '逸光報':    ['ODT_PRI_DATE'],
     },
     '機密等級': {
-        '技術報告':  ['OVC_SECERT_LV_NAME', 'OVC_SECERT_ATTRIBUTE', 'OVC_TRADE_SECERT_NAME'],
+        '技術報告':  ['OVC_SECRET_LV_NAME', 'OVC_SECRET_ATTRIBUTE', 'OVC_TRADE_SECRET_NAME'],
         '史政':      [],
         '史政照片':  [],
         '逸光報':    [],
@@ -269,7 +269,7 @@ def _build_one_type_block(data_type, prefix, keyword, advanced_filters, param_di
 
     Args:
         data_type        : 資料類型名稱（'技術報告' 等）
-        prefix           : Schema 首碼（'SARCHOWNER.' 或 ''）
+        prefix           : Schema 首碼（'IRLIB.' 或 ''）
         keyword          : 基礎關鍵字
         advanced_filters : 進階搜尋條件清單 [{'category', 'operator', 'value'}]
         param_dict       : 共用的繫結參數字典（會被修改）
@@ -302,7 +302,7 @@ def _build_one_type_block(data_type, prefix, keyword, advanced_filters, param_di
         col_expr('SUMMARY'),
         col_expr('YEAR'),
         col_expr('DEPT_NAME'),
-        col_expr('SECERT_LV'),
+        col_expr('SECRET_LV'),
         f"'{data_type}' AS DATA_TYPE",
     ])
 
@@ -417,7 +417,7 @@ def build_search_sql(keyword, advanced_filters=None, data_types=None):
 
     if not target_types:
         # 若全部被過濾掉，回傳空結果 SQL
-        return "SELECT '' AS SYS_NO, '' AS TITLE, '' AS AUTHOR, '' AS SUMMARY, '' AS YEAR, '' AS DEPT_NAME, '' AS SECERT_LV, '' AS DATA_TYPE WHERE 1=0", {}
+        return "SELECT '' AS SYS_NO, '' AS TITLE, '' AS AUTHOR, '' AS SUMMARY, '' AS YEAR, '' AS DEPT_NAME, '' AS SECRET_LV, '' AS DATA_TYPE WHERE 1=0", {}
 
     param_dict = {}
     param_counter = [0]   # 使用 list 讓子函式可以修改同一個計數器
@@ -436,7 +436,7 @@ def build_search_sql(keyword, advanced_filters=None, data_types=None):
             blocks.append(block)
 
     if not blocks:
-        return "SELECT '' AS SYS_NO, '' AS TITLE, '' AS AUTHOR, '' AS SUMMARY, '' AS YEAR, '' AS DEPT_NAME, '' AS SECERT_LV, '' AS DATA_TYPE WHERE 1=0", {}
+        return "SELECT '' AS SYS_NO, '' AS TITLE, '' AS AUTHOR, '' AS SUMMARY, '' AS YEAR, '' AS DEPT_NAME, '' AS SECRET_LV, '' AS DATA_TYPE WHERE 1=0", {}
 
     # UNION ALL 合併所有資料類型的結果
     combined_sql = "\nUNION ALL\n".join(blocks)
