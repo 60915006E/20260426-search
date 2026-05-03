@@ -45,3 +45,6 @@ if __name__ == '__main__':
     # 順便執行原有的 init_sqlite.py 確保 USERS, THEMES 表格存在
     from init_sqlite import init_system_db
     init_system_db()
+
+# Public entry-point for direct import (replaces subprocess call in Flask routes)
+run_init_logic = setup_sqlite_dbs
